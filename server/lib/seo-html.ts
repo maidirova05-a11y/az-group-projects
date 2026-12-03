@@ -85,7 +85,8 @@ async function build(template: string, lang: Lang, path: string, slug: string | 
   }
 
   const url = (l: Lang) => `${SITE}${routePath(`${path}${suffix}`, l)}`;
-  const set = (h: string, re: RegExp, repl: string) => (re.test(h) ? h.replace(re, () => repl) : h);
+  // repl: строка; $1/$2 в ней — группы regexp (до и после значения атрибута). Функция-замена, чтобы «$» в текстах не ломал подстановку.
+  const set = (h: string, re: RegExp, repl: string) => h.replace(re, (...m: string[]) => repl.replace(/\$([12])/g, (_x, n: string) => m[Number(n)] ?? ''));
   let h = template;
   h = set(h, /<html lang="[^"]*"/, `<html lang="${lang}"`);
   h = set(h, /<title>[\s\S]*?<\/title>/, `<title>${esc(title)}</title>`);
