@@ -12,7 +12,7 @@ export const privacy: Record<Lang, OfferText> = {
     updated: 'Последнее обновление: 3 ноября, 2026',
     blocks: [
       { t: 'h', x: '1. Общие положения' },
-      { t: 'p', x: '1.1. Настоящая Политика описывает, какие персональные данные собирает сайт https://www.azgroup.kz, как они используются и защищаются. Оператор — ТОО «AZ GROUP LLC», БИН 241140003039, Казахстан, Астана, жилой массив Ақ-Бұлақ-3, улица Аскар Токпанов, дом 27 (далее — Компания).' },
+      { t: 'p', x: '1.1. Настоящая Политика описывает, какие персональные данные собирает сайт https://www.azgroup.kz, как они используются и защищаются. Оператор — ТОО «AZ GROUP LLC», БИН 241140003039, Казахстан, Астана, мкр Самал, 12, БЦ Spaces (далее — Компания).' },
       { t: 'p', x: '1.2. Обработка данных ведётся в соответствии с Законом Республики Казахстан «О персональных данных и их защите».' },
       { t: 'p', x: '1.3. Отправляя форму регистрации, вы подтверждаете, что ознакомились с настоящей Политикой и даёте согласие на обработку данных на описанных здесь условиях.' },
 
@@ -62,7 +62,7 @@ export const privacy: Record<Lang, OfferText> = {
 
       { t: 'h', x: '10. Изменения Политики и контакты' },
       { t: 'p', x: 'Мы можем обновлять Политику; актуальная версия всегда доступна на этой странице, дата последнего обновления указана вверху.' },
-      { t: 'p', x: 'ТОО «AZ GROUP LLC»\nАдрес: Казахстан, Астана, жилой массив Ақ-Бұлақ-3, улица Аскар Токпанов, дом 27\nE-mail: info@az-group.kz\nТелефон: +7 (777) 088-88-44' },
+      { t: 'p', x: 'ТОО «AZ GROUP LLC»\nАдрес: Казахстан, Астана, мкр Самал, 12, БЦ Spaces\nE-mail: info@az-group.kz\nТелефон: +7 (777) 088-88-44' },
     ],
   },
 
@@ -71,7 +71,7 @@ export const privacy: Record<Lang, OfferText> = {
     updated: 'Соңғы жаңарту: 3 қараша, 2026',
     blocks: [
       { t: 'h', x: '1. Жалпы ережелер' },
-      { t: 'p', x: '1.1. Осы Саясат https://www.azgroup.kz сайтының қандай дербес деректерді жинайтынын, оларды қалай пайдаланатынын және қорғайтынын сипаттайды. Оператор — «AZ GROUP LLC» ЖШС, БСН 241140003039, Қазақстан, Астана қаласы, Ақ-Бұлақ-3 тұрғын алабы, Асқар Тоқпанов көшесі, 27 үй (бұдан әрі — Компания).' },
+      { t: 'p', x: '1.1. Осы Саясат https://www.azgroup.kz сайтының қандай дербес деректерді жинайтынын, оларды қалай пайдаланатынын және қорғайтынын сипаттайды. Оператор — «AZ GROUP LLC» ЖШС, БСН 241140003039, Қазақстан, Астана қаласы, Самал ықшамауданы, 12, Spaces БО (бұдан әрі — Компания).' },
       { t: 'p', x: '1.2. Деректерді өңдеу «Дербес деректер және оларды қорғау туралы» Қазақстан Республикасының Заңына сәйкес жүргізіледі.' },
       { t: 'p', x: '1.3. Тіркеу нысанын жіберу арқылы сіз осы Саясатпен танысқаныңызды растайсыз және деректерді осында сипатталған шарттарда өңдеуге келісім бересіз.' },
 
@@ -121,7 +121,7 @@ export const privacy: Record<Lang, OfferText> = {
 
       { t: 'h', x: '10. Саясаттың өзгеруі және байланыс' },
       { t: 'p', x: 'Біз Саясатты жаңарта аламыз; өзекті нұсқа әрқашан осы бетте қолжетімді, соңғы жаңарту күні жоғарыда көрсетілген.' },
-      { t: 'p', x: '«AZ GROUP LLC» ЖШС\nМекенжайы: Қазақстан, Астана қаласы, Ақ-Бұлақ-3 тұрғын алабы, Асқар Тоқпанов көшесі, 27 үй\nE-mail: info@az-group.kz\nТелефон: +7 (777) 088-88-44' },
+      { t: 'p', x: '«AZ GROUP LLC» ЖШС\nМекенжайы: Қазақстан, Астана қаласы, Самал ықшамауданы, 12, Spaces БО\nE-mail: info@az-group.kz\nТелефон: +7 (777) 088-88-44' },
     ],
   },
 
@@ -130,7 +130,7 @@ export const privacy: Record<Lang, OfferText> = {
     updated: 'Last updated: November 3, 2026',
     blocks: [
       { t: 'h', x: '1. General provisions' },
-      { t: 'p', x: '1.1. This Policy describes what personal data the website https://www.azgroup.kz collects, how it is used and how it is protected. The operator is AZ GROUP LLC, BIN 241140003039, 27 Askar Tokpanov Street, Ak-Bulak-3 Residential Area, Astana, Republic of Kazakhstan (the "Company").' },
+      { t: 'p', x: '1.1. This Policy describes what personal data the website https://www.azgroup.kz collects, how it is used and how it is protected. The operator is AZ GROUP LLC, BIN 241140003039, Samal microdistrict 12, Spaces Business Center, Astana, Republic of Kazakhstan (the "Company").' },
       { t: 'p', x: '1.2. Data is processed in accordance with the Law of the Republic of Kazakhstan "On Personal Data and Their Protection".' },
       { t: 'p', x: '1.3. By submitting the registration form you confirm that you have read this Policy and consent to the processing of data on the terms described here.' },
 
@@ -180,7 +180,7 @@ export const privacy: Record<Lang, OfferText> = {
 
       { t: 'h', x: '10. Changes and contacts' },
       { t: 'p', x: 'We may update this Policy; the current version is always available on this page, and the date of the last update is shown at the top.' },
-      { t: 'p', x: 'AZ GROUP LLC\nAddress: 27 Askar Tokpanov Street, Ak-Bulak-3 Residential Area, Astana, Republic of Kazakhstan\nE-mail: info@az-group.kz\nPhone: +7 (777) 088-88-44' },
+      { t: 'p', x: 'AZ GROUP LLC\nAddress: Samal microdistrict 12, Spaces Business Center, Astana, Republic of Kazakhstan\nE-mail: info@az-group.kz\nPhone: +7 (777) 088-88-44' },
     ],
   },
 };
