@@ -49,8 +49,8 @@ export const en: Dict = {
       },
       contacts: {
         title: 'Contact AZ Group — Astana, Phone, WhatsApp, Participation Request',
-        description: 'Get in touch with AZ Group: phone, WhatsApp, email and office address in Astana (8 Tokpanov St.). Leave a request and we will advise on olympiads, ITECX, camps abroad and school partnerships.',
-        keywords: 'AZ Group contacts Astana, AZ Group phone WhatsApp, olympiad participation request, sign up for an olympiad, advice on olympiads and camps, azgroup.kz, leave a request, AZ Group Astana 8 Tokpanov St',
+        description: 'Get in touch with AZ Group: phone, WhatsApp, email and office address in Astana (Samal microdistrict 12, Spaces Business Center). Leave a request and we will advise on olympiads, ITECX, camps abroad and school partnerships.',
+        keywords: 'AZ Group contacts Astana, AZ Group phone WhatsApp, olympiad participation request, sign up for an olympiad, advice on olympiads and camps, azgroup.kz, leave a request, AZ Group Astana Samal 12 Spaces',
       },
       register: {
         title: 'Register for Fibonacci, ITECX, Astana Tech Cup 2026–2027 — AZ Group',
@@ -146,7 +146,7 @@ export const en: Dict = {
     forWhom: 'Who it’s for',
     audiences: { students: 'Students', teachers: 'Teachers', schools: 'Schools' },
     aud: {
-      fibonacci: { label: 'Fibonacci Olympiads', note: 'maths, physics, chemistry, biology, computer science' },
+      fibonacci: { label: 'Fibonacci Olympiads', note: 'mathematics' },
       atlantia: { label: 'Atlantia Olympiads', note: 'subject olympiads and robotics' },
       itecx: { label: 'ITECX Science Congress', note: 'research projects, Astana and Rome' },
       techCup: { label: 'Astana Tech Cup Championship', note: 'robotics and drones' },
