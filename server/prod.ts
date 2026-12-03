@@ -8,8 +8,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { app as api } from './app.js';
+import { renderSeoHtml } from './lib/seo-html.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const dist = path.join(root, 'dist');
@@ -67,12 +68,20 @@ web.use('*', async (c, next) => {
 web.get('/sitemap.xml', c => api.fetch(new Request(new URL('/api/sitemap.xml', c.req.url), c.req.raw)));
 web.route('/', api);
 
+// Страницы сайта: index.html с title, description, canonical и hreflang под адрес и язык (см. lib/seo-html.ts) — роботам без JS.
+const indexHtml = readFileSync(path.join(dist, 'index.html'), 'utf8');
+const page = async (c: Context) => {
+  const url = new URL(c.req.url);
+  return c.html(await renderSeoHtml(indexHtml, url.pathname, url.search));
+};
+web.get('/', page); // до serveStatic: иначе «/» отдаст dist/index.html без подстановки
+
 // Статика, затем SPA-переписывания: /admin* → admin.html, прочие маршруты без расширения → index.html.
 web.use('*', serveStatic({ root: rel }));
 const fallback = (page: string) => serveStatic({ root: rel, rewriteRequestPath: () => `/${page}` });
 web.get('/admin', fallback('admin.html'));
 web.get('/admin/*', fallback('admin.html'));
-web.get('/*', async (c, next) => (/\.[A-Za-z0-9]+$/.test(c.req.path) ? next() : fallback('index.html')(c, next)));
+web.get('/*', async (c, next) => (/\.[A-Za-z0-9]+$/.test(c.req.path) ? next() : page(c)));
 web.notFound(c => c.text('Not found', 404));
 
 const port = Number(process.env.PORT) || 3000;
