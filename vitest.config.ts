@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 
 /**
@@ -5,6 +6,8 @@ import { defineConfig } from 'vitest/config';
  * globalSetup — миграции, сид с reset и тестовые админы; setup — DATABASE_URL := TEST_DATABASE_URL до загрузки app/db.
  */
 export default defineConfig({
+  // server/lib/seo-html.ts читает словари src/i18n, а они ссылаются на @shared/* (как в tsconfig и vite.config).
+  resolve: { alias: { '@shared': path.resolve(import.meta.dirname, 'shared') } },
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],

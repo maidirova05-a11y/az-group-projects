@@ -22,6 +22,8 @@ export const links = {
   cabinet: '/register',
   fibonacciResults: 'https://drive.google.com/drive/folders/1F8kfK37kOgrlKFCQfgjTyAy5VVuTpIbh?usp=share_link',
   posterPdf: '/calendar-2026-2027.pdf',
+  /** Положение об олимпиадах (PDF): пусто — кнопка на сайте не показывается; ссылку задают в админке (Настройки → Ссылки). */
+  regulationPdf: '',
   ifo: 'https://ifolympiad.com/',
   ifoCertificate: 'https://drive.google.com/file/d/1vcX-1KTpwRiU6fxvT3hpmNNFZh81yfpM/view?usp=sharing',
 };

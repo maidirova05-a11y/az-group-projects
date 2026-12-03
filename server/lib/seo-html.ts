@@ -4,13 +4,13 @@
  * русскую главную на любом адресе. Здесь те же значения подставляются в index.html на сервере по адресу и языку.
  * Тексты — из словарей src/i18n/ui (t.seo.pages), для /projects/<слаг> — из базы. Любой сбой → отдаём HTML как есть.
  */
-import { eq, and } from 'drizzle-orm';
 import { LANGS, DEFAULT_LANG, type Lang } from '../../shared/i18n.js';
 import { SITE_ROUTES, PROJECT_SLUG_RE, routePath } from '../../shared/routes.js';
 import { ru } from '../../src/i18n/ui/ru.js';
 import { kk } from '../../src/i18n/ui/kk.js';
 import { en } from '../../src/i18n/ui/en.js';
-import { db, schema } from '../db/client.js';
+import { buildPublicContent } from '../routes/public.js';
+import type { PublicContent } from '../../shared/schemas.js';
 
 const SITE = (process.env.SITE_ORIGIN || 'https://www.azgroup.kz').replace(/\/+$/, '');
 const DICT = { ru, kk, en } as const;
@@ -31,8 +31,47 @@ export function parseSitePath(pathname: string): Parsed | null {
   return null;
 }
 
+const contentCache = new Map<Lang, { at: number; data: PublicContent }>();
+async function content(lang: Lang): Promise<PublicContent> {
+  const hit = contentCache.get(lang);
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.data;
+  const data = await buildPublicContent(lang);
+  contentCache.set(lang, { at: Date.now(), data });
+  return data;
+}
+const TTL_MS = 5 * 60_000;
+
+/**
+ * Текстовый снимок страницы для роботов: h1, описание, разделы и основной контент из базы. Кладётся в #root и сразу заменяется
+ * React при загрузке; для людей скрыт (как .sr-only), поэтому вспышки нет. Тот же текст видит пользователь после отрисовки.
+ */
+function snapshot(t: (typeof DICT)[Lang], lang: Lang, path: string, c: PublicContent, h1: string, desc: string, project?: PublicContent['projects'][number], article?: PublicContent['news'][number]): string {
+  const href = (p: string) => esc(routePath(p, lang));
+  const li = (items: string[]) => (items.length ? `<ul>${items.map(x => `<li>${x}</li>`).join('')}</ul>` : '');
+  const out: string[] = [`<h1>${esc(h1)}</h1>`, `<p>${esc(desc)}</p>`];
+  const money = (n: number | null) => (n == null ? '' : n === 0 ? '' : ` — ${new Intl.NumberFormat('ru-RU').format(n)} ₸`);
+  const events = () => c.programs.map(p => `<h3>${esc([p.name, p.subtitle].filter(Boolean).join(' — '))}</h3>${li(p.events.map(e => esc([e.label, e.place].filter(Boolean).join(', ') + money(e.price))))}`).join('');
+  if (article) out.push(`<article><h2>${esc(article.title)}</h2><time>${esc(article.date)}</time>${article.body.split(/\n{2,}/).map(x => `<p>${esc(x)}</p>`).join('')}</article>`);
+  else if (project) {
+    out.push(`<h2>${esc(project.name)}</h2><p>${esc(project.tagline)}</p><p>${esc(project.description)}</p>`);
+    const linked = c.programs.filter(p => p.projectSlug === project.slug);
+    if (linked.length) out.push(`<h2>${esc(t.nav.events.label)}</h2>${linked.map(p => `<h3>${esc(p.name)}</h3>${li(p.events.map(e => esc([e.label, e.place].filter(Boolean).join(', ') + money(e.price))))}`).join('')}`);
+  } else if (path === '/' || path === '/projects') {
+    out.push(`<h2>${esc(t.nav.projects.label)}</h2>${li(c.projects.map(p => `<a href="${href(`/projects/${p.slug}`)}">${esc(p.name)}</a>: ${esc(p.tagline)}`))}`);
+    if (path === '/') out.push(`<h2>${esc(t.nav.events.label)}</h2>${events()}`);
+  } else if (path === '/events') out.push(events());
+  else if (path === '/faq') out.push(c.faqs.map(f => `<h2>${esc(f.question)}</h2><p>${esc(f.answer)}</p>`).join(''));
+  else if (path === '/news') out.push(li(c.news.slice(0, 50).map(n => `<a href="${href(`/news?id=${n.id}`)}">${esc(n.title)}</a> (${esc(n.date)})`)));
+  else if (path === '/partners') out.push(li(c.partners.map(p => esc(p.name))));
+  else if (path === '/about') out.push(`<h2>${esc(c.settings.about.title)}</h2>${li(c.settings.about.pillars.map(p => `<b>${esc(p.title)}</b>: ${esc(p.text)}`))}${li(c.settings.about.achievements.map(a => `${esc(a.value)} ${esc(a.label)}`))}`);
+  else if (path === '/contacts') out.push(li([esc(c.settings.contacts.address), esc(c.settings.contacts.phone), esc(c.settings.contacts.email)]));
+  const nav = (['/', '/events', '/projects', '/about', '/news', '/partners', '/faq', '/contacts', '/register', '/verify'] as const)
+    .map(p => `<a href="${href(p)}">${esc(t.nav[p === '/' ? 'home' : (p.slice(1) as 'events')].label)}</a>`);
+  out.push(`<nav>${li(nav)}</nav>`);
+  return `<div style="position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap"><main>${out.join('')}</main></div>`;
+}
+
 const cache = new Map<string, { at: number; html: string }>();
-const TTL = 5 * 60_000;
 
 export async function renderSeoHtml(template: string, pathname: string, search: string): Promise<string> {
   const parsed = parseSitePath(pathname);
@@ -42,7 +81,7 @@ export async function renderSeoHtml(template: string, pathname: string, search: 
   const id = path === '/news' ? /^\?id=(\d{1,9})$/.exec(search)?.[1] : undefined;
   const key = `${lang}|${path}|${slug ?? ''}|${id ?? ''}`;
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < TTL) return hit.html;
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.html;
   try {
     const html = await build(template, lang, path, slug, id);
     if (cache.size > 500) cache.clear();
@@ -62,25 +101,23 @@ async function build(template: string, lang: Lang, path: string, slug: string | 
   let suffix = slug ? `/${slug}` : id ? `?id=${id}` : '';
   let noindex = false;
 
+  const c = await content(lang);
+  let project: PublicContent['projects'][number] | undefined;
+  let article: PublicContent['news'][number] | undefined;
   if (slug) {
-    const { projects } = schema;
-    const [row] = await db().select().from(projects).where(and(eq(projects.slug, slug), eq(projects.published, true))).limit(1);
-    if (!row) noindex = true;
+    project = c.projects.find(p => p.slug === slug);
+    if (!project) noindex = true;
     else {
-      const tr = (row.translations as Partial<Record<Lang, { name?: string; tagline?: string; description?: string; category?: string }>>)[lang] ?? {};
-      const name = tr.name || row.name, tagline = tr.tagline || row.tagline, category = tr.category || row.category;
-      title = t.projects.page.seoTitle(name, tagline) + t.seo.titleSuffix;
-      desc = clip(tr.description || row.description || tagline) || desc;
-      words = t.projects.page.seoKeywords(name, category, tagline);
+      title = t.projects.page.seoTitle(project.name, project.tagline) + t.seo.titleSuffix;
+      desc = clip(project.description || project.tagline) || desc;
+      words = t.projects.page.seoKeywords(project.name, project.category, project.tagline);
     }
   }
   if (id) {
-    const { news } = schema;
-    const [row] = await db().select().from(news).where(and(eq(news.id, Number(id)), eq(news.published, true))).limit(1);
-    if (row) {
-      const tr = (row.translations as Partial<Record<Lang, { title?: string; body?: string }>>)[lang] ?? {};
-      title = (tr.title || row.title) + t.seo.titleSuffix;
-      desc = clip((tr.body || row.body).replace(/\s+/g, ' ').trim()) || desc;
+    article = c.news.find(n => n.id === Number(id));
+    if (article) {
+      title = article.title + t.seo.titleSuffix;
+      desc = clip(article.body.replace(/\s+/g, ' ').trim()) || desc;
     } else suffix = '';
   }
 
@@ -104,5 +141,7 @@ async function build(template: string, lang: Lang, path: string, slug: string | 
     `<meta name="twitter:title" content="${esc(title)}" />`,
     `<meta name="twitter:description" content="${esc(desc)}" />`,
   ].map(x => `    ${x}\n`).join('');
+  const h1 = project ? project.name : article ? article.title : t.nav[path === '/' ? 'home' : (path.slice(1) as 'events')].title;
+  h = h.replace('<div id="root"></div>', () => `<div id="root">${snapshot(t, lang, path, c, h1, desc, project, article)}</div>`);
   return h.replace('</head>', () => `${extra}  </head>`);
 }

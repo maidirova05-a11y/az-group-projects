@@ -3,6 +3,7 @@
  * Бэкенд валидирует ими входящие данные, админка — формы, сайт — ответ /api/public/content.
  */
 import { z } from 'zod';
+import { CODE_RE, normalizeCode } from './certificates.js';
 import type { Lang, Translations } from './i18n.js';
 import { SAFE_HREF_MESSAGE, isSafeHref } from './url.js';
 
@@ -136,7 +137,7 @@ export const contactsSetting = z.object({
 });
 export const linksSetting = z.object({
   registration: safeHrefOrEmpty(500), cabinet: safeHrefOrEmpty(500), fibonacciResults: safeHrefOrEmpty(1000),
-  posterPdf: safeHrefOrEmpty(500), ifo: safeHrefOrEmpty(500), ifoCertificate: safeHrefOrEmpty(1000),
+  posterPdf: safeHrefOrEmpty(500), regulationPdf: safeHrefOrEmpty(500).default(''), ifo: safeHrefOrEmpty(500), ifoCertificate: safeHrefOrEmpty(1000),
 });
 export const statsSetting = z.array(z.object({ value: required(40, 'Значение'), label: required(160, 'Подпись') })).max(12);
 export const aboutSetting = z.object({
@@ -286,3 +287,16 @@ export type { Lang, Translations };
 
 /** Единый формат ошибок API: { error: { code, message, fields? } }. */
 export interface ApiError { error: { code: string; message: string; fields?: Record<string, string> } }
+
+// ---------- Сертификаты и дипломы (проверка подлинности) ----------
+export const certificateRowSchema = z.object({
+  code: z.string().trim().transform(normalizeCode).pipe(z.string().regex(CODE_RE, 'Некорректный номер')),
+  holderName: required(200, 'ФИО'),
+  program: required(200, 'Программа'),
+  result: text(200, 'Результат'),
+  issuedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+});
+export const certificateImport = z.object({ rows: z.array(certificateRowSchema).min(1, 'Нет строк для загрузки').max(2000, 'Не больше 2000 строк за раз') });
+export interface CertificateDTO { id: number; code: string; holderName: string; program: string; result: string; issuedOn: string | null; createdAt: string }
+/** Публичный ответ GET /api/certificates/check: ФИО сокращено. */
+export type CertificateCheck = { found: false } | { found: true; holder: string; program: string; result: string; issuedOn: string | null };

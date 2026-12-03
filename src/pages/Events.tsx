@@ -91,6 +91,7 @@ export default function Events({ query }: { query: URLSearchParams }) {
       <PageTitle title={t.nav.events.label} lead={T.pageLead}>
         <div className="title-actions">
           <a className="btn btn-ghost" href={safeHref(links.posterPdf)} target="_blank" rel="noreferrer"><Download size={17} aria-hidden="true" />{T.posterPdf}</a>
+          {links.regulationPdf && <a className="btn btn-ghost" href={safeHref(links.regulationPdf)} target="_blank" rel="noreferrer"><Download size={17} aria-hidden="true" />{T.regulationPdf}</a>}
           <a className="btn btn-primary" {...anchorProps(links.registration)}>{T.registration}<ArrowUpRight size={17} aria-hidden="true" /></a>
         </div>
       </PageTitle>

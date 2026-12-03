@@ -25,6 +25,8 @@ import adminContent from './routes/admin/content.js';
 import adminLeads from './routes/admin/leads.js';
 import adminAdmins from './routes/admin/admins.js';
 import adminStats from './routes/admin/stats.js';
+import certificates from './routes/certificates.js';
+import adminCertificates from './routes/admin/certificates.js';
 
 export const app = new Hono<AppEnv>().basePath('/api');
 
@@ -75,6 +77,7 @@ app.get('/health/ready', async c => {
 app.route('/public', publicRoutes); // GET /api/public/content
 app.route('/leads', leads);         // POST /api/leads
 app.route('/registrations', registrations); // POST /api/registrations
+app.route('/certificates', certificates); // GET /api/certificates/check?code=
 app.route('/legacy', legacy);       // GET /api/legacy/news/:id — 301 со старых адресов az-group.kz
 app.route('/', sitemap);            // GET /api/sitemap.xml (на Vercel — /sitemap.xml)
 app.route('/auth', auth);           // POST /login, POST /logout, GET /me, POST /password
@@ -86,5 +89,6 @@ app.route('/admin/leads', adminLeads);
 app.route('/admin/registrations', adminRegistrations);
 app.route('/admin/admins', adminAdmins);
 app.route('/admin/stats', adminStats);
+app.route('/admin/certificates', adminCertificates);
 
 export default app;

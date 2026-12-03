@@ -62,6 +62,11 @@ export const en: Dict = {
         description: 'Terms of participation in AZ Group educational events: olympiads, championships, trainings, camps. Payment and refund procedure and AZ GROUP LLC details.',
         keywords: 'AZ Group public offer, olympiad participation terms, payment and refund, AZ GROUP LLC details',
       },
+      verify: {
+        title: 'AZ Group Certificate and Diploma Verification — Check by Number',
+        description: 'Verify the authenticity of a certificate or diploma from the Fibonacci and Atlantia olympiads, the ITECX congress or the Astana Tech Cup by its document number.',
+        keywords: 'olympiad certificate verification, diploma authenticity check, verify olympiad diploma by number, participant certificate check, AZ Group certificate',
+      },
       privacy: {
         title: 'AZ Group Privacy Policy — Personal Data',
         description: 'How AZ Group collects, stores and protects participants\' personal data, including minors: what data is collected, purposes, retention periods and parents\' rights.',
@@ -82,6 +87,7 @@ export const en: Dict = {
     register: { label: 'Registration', short: 'Register', title: 'Registration for olympiads and events' },
     offer: { label: 'Public offer', short: 'Offer', title: 'Public offer' },
     privacy: { label: 'Privacy Policy', short: 'Privacy', title: 'Privacy Policy' },
+    verify: { label: 'Certificate check', short: 'Certificate', title: 'Certificate and diploma verification' },
   },
 
   layout: {
@@ -104,6 +110,7 @@ export const en: Dict = {
     footerAbout: 'A leading international education company in Kazakhstan and the CIS.',
     offer: 'Public offer',
     privacy: 'Privacy Policy',
+    verify: 'Certificate check',
     toTop: 'Back to top',
     crumbs: 'Breadcrumbs',
     home: 'Home',
@@ -173,6 +180,7 @@ export const en: Dict = {
   events: {
     pageLead: 'Olympiads, tournaments, science congresses and programmes abroad for the 2026–2027 season in one live calendar. Each programme has its own colour.',
     posterPdf: 'Poster (PDF)',
+    regulationPdf: 'Regulations (PDF)',
     registration: 'Register',
     registrationFor: (name: string) => `Register: ${name}`,
     factPrice: 'fee for one entry to the Fibonacci Olympiad',
@@ -317,6 +325,24 @@ export const en: Dict = {
     request: 'Send a request',
   },
 
+  verify: {
+    lead: 'Enter the number from a certificate or diploma and we will show whether it was issued.',
+    codeLabel: 'Document number',
+    codePlaceholder: 'For example: AZ-2026-0042',
+    check: 'Check',
+    checking: 'Checking…',
+    validTitle: 'Document is genuine',
+    validNote: 'The record was found in the AZ Group register. The full name is not shown — compare the surname and initial with the document.',
+    holder: 'Participant',
+    program: 'Programme',
+    result: 'Result',
+    issuedOn: 'Date of issue',
+    notFoundTitle: 'Document not found',
+    notFoundText: 'Check the number: case and spaces do not matter. If the number is right but the document is not found, write to us and we will look into it.',
+    errorText: 'The check could not be completed. Please try again later.',
+    rateLimited: 'Too many checks. Please try again in a few minutes.',
+    contact: 'Write to AZ Group',
+  },
   register: {
     lead: 'Choose an event, city and date and fill in the participant form — a manager will confirm your participation. For paid olympiads a Kaspi payment button appears right after registration.',
     formTitle: 'Participant form',

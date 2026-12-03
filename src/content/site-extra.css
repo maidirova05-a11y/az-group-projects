@@ -150,3 +150,12 @@ article.project.acc:hover { background: color-mix(in srgb, var(--acc) 5%, var(--
 .program-item.acc { background: color-mix(in srgb, var(--acc) 5%, var(--tile)); box-shadow: inset 4px 0 0 var(--acc); }
 .program-item.acc h3 a { color: var(--acc-ink); }
 @media (forced-colors: active) { .project.acc, .program-item.acc { box-shadow: none; } }
+
+/* Проверка сертификата (/verify) */
+.verify-result { margin-top: 20px; padding: 16px 18px; border-radius: 14px; background: var(--surface-2, rgba(127,127,127,.1)); }
+.verify-result h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 1.15rem; }
+.verify-result dl { display: grid; gap: 8px; margin: 0 0 12px; }
+.verify-result dl div { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.verify-result dt { min-width: 140px; opacity: .7; }
+.verify-result dd { margin: 0; font-weight: 600; }
+.verify-result p { margin: 0 0 12px; }
