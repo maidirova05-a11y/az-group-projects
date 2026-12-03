@@ -57,8 +57,8 @@ export const ru = {
       },
       contacts: {
         title: 'Контакты AZ Group — Астана, телефон, WhatsApp, заявка на участие',
-        description: 'Свяжитесь с AZ Group: телефон, WhatsApp, e-mail и адрес офиса в Астане (ул. Токпанова, 8). Оставьте заявку — проконсультируем по олимпиадам, ITECX, лагерям за рубежом и партнёрству школ.',
-        keywords: 'AZ Group контакты Астана, AZ Group телефон WhatsApp, заявка на участие в олимпиаде, записаться на олимпиаду, консультация по олимпиадам и лагерям, azgroup.kz, оставить заявку, AZ Group Астана Токпанова 8',
+        description: 'Свяжитесь с AZ Group: телефон, WhatsApp, e-mail и адрес офиса в Астане (мкр Самал, 12, БЦ Spaces). Оставьте заявку — проконсультируем по олимпиадам, ITECX, лагерям за рубежом и партнёрству школ.',
+        keywords: 'AZ Group контакты Астана, AZ Group телефон WhatsApp, заявка на участие в олимпиаде, записаться на олимпиаду, консультация по олимпиадам и лагерям, azgroup.kz, оставить заявку, AZ Group Астана Самал 12 Spaces',
       },
       register: {
         title: 'Регистрация на олимпиаду Fibonacci, ITECX, Astana Tech Cup 2026–2027 — AZ Group',
@@ -156,7 +156,7 @@ export const ru = {
     forWhom: 'Для кого',
     audiences: { students: 'Ученикам', teachers: 'Учителям', schools: 'Школам' },
     aud: {
-      fibonacci: { label: 'Олимпиады Fibonacci', note: 'математика, физика, химия, биология, информатика' },
+      fibonacci: { label: 'Олимпиады Fibonacci', note: 'математика' },
       atlantia: { label: 'Олимпиады Atlantia', note: 'предметные олимпиады и робототехника' },
       itecx: { label: 'Научный конгресс ITECX', note: 'исследовательские проекты, Астана и Рим' },
       techCup: { label: 'Чемпионат Astana Tech Cup', note: 'робототехника и дроны' },

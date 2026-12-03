@@ -79,7 +79,7 @@ const t: ContentTranslationSource = {
       name: 'Fibonacci International Olympiad',
       tagline: 'International subject olympiads',
       description:
-        'Subject olympiads for students in grades 3–12: mathematics, computer science, physics, chemistry and biology. The national stage takes place in cities across Kazakhstan, and the world final is held in Turkey, Italy and Spain. Winners receive valuable prizes, free trips abroad and grants to leading universities.',
+        'International mathematics olympiad for students in grades 3–12. The national stage takes place in cities across Kazakhstan, and the world final is held in Turkey, Italy and Spain. Winners receive valuable prizes, free trips abroad and grants to leading universities.',
       category: 'Olympiads',
     },
     atlantia: {
@@ -168,7 +168,7 @@ const t: ContentTranslationSource = {
     '2': { title: 'RoboCoach International in Almaty: robotics training for teachers',
       body: "On 11–12 October Almaty will host an international robotics training led by world-class specialists in robotics, programming and drone piloting. It is organised by the education company AZ Group together with Almaty Daryny.\n\nParticipants can expect two days of intensive, practice-focused sessions with international experts: working with Arduino, LEGO Mindstorms and drones, programming Arduino for line following, maze solving and the Mini Sumo category, and the basics of designing their own printed circuit boards (PCBs).\n\nCompleting the course counts towards teacher attestation and is included in the Ustaz platform." },
     '3': { title: 'Fibonacci International Olympiads',
-      body: "On 8 November the Fibonacci olympiads in mathematics, computer science, physics, chemistry and biology start in Astana and other cities of Kazakhstan. From November to February, students in grades 3–12 can take part and compete for valuable prizes: modern gadgets, educational trips abroad, and grants to private schools and universities.\n\nYou can take part several times and in different subjects — each prize-winning place counts separately, which makes participation even more worthwhile. Everyone who scores more than 50% correct answers gets the chance to reach the world final in a country of their choice: Turkey or Italy.\n\nOlympiad results also count towards teacher attestation — an extra advantage for schools." },
+      body: "On 8 November the Fibonacci olympiads in mathematics start in Astana and other cities of Kazakhstan. From November to February, students in grades 3–12 can take part and compete for valuable prizes: modern gadgets, educational trips abroad, and grants to private schools and universities.\n\nYou can take part several times and in different subjects — each prize-winning place counts separately, which makes participation even more worthwhile. Everyone who scores more than 50% correct answers gets the chance to reach the world final in a country of their choice: Turkey or Italy.\n\nOlympiad results also count towards teacher attestation — an extra advantage for schools." },
     '1': { title: 'RoboCoach International: international robotics training in Astana',
       body: "On 27–28 September in Astana, the education company AZ Group, together with Astana Daryny, held the international training RoboCoach International.\n\nTeachers received practical and theoretical sessions with international experts, worked with Arduino, LEGO Mindstorms and drones, prepared for tournaments, got useful advice and exchanged experience. Participants were also taught how to program Arduino for line following, maze solving and the Mini Sumo category, and the basics of designing their own printed circuit boards (PCBs).\n\nCompleting the course counts towards teacher attestation and is included in the Ustaz platform." },
   },
@@ -224,7 +224,7 @@ const t: ContentTranslationSource = {
     },
     {
       question: 'Which subjects do the olympiads cover?',
-      answer: 'Fibonacci olympiads are held in mathematics, physics, chemistry, biology, computer science and natural science. Atlantia covers mathematics, physics, computer science, chemistry and biology, and its Atlantia STEM track covers robotics.',
+      answer: 'Fibonacci olympiads are held in mathematics. Atlantia covers mathematics, physics, computer science, chemistry and biology, and its Atlantia STEM track covers robotics.',
     },
     {
       question: 'What prizes do winners receive?',
@@ -253,7 +253,7 @@ const t: ContentTranslationSource = {
   ],
 
   settings: {
-    contacts: { address: 'Astana, 8 Tokpanov Street' },
+    contacts: { address: 'Astana, Samal microdistrict 12, Spaces Business Center' },
     stats: [
       { value: '30+', label: 'partner countries' },
       { value: 'No. 1', label: 'in training robotics specialists — and more' },

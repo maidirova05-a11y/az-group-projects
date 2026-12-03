@@ -23,7 +23,7 @@ export function ContactsForm({ initial, onSaved, onDirty }: SectionProps<Contact
   return (
     <SectionShell title="Контакты" description="Показываются в шапке, подвале и на странице «Контакты»." form={form} onDirty={onDirty} onSubmit={form.handleSubmit(save, toast.error)}>
       <FormGrid>
-        {text('address', 'Адрес', { wide: true, placeholder: 'Например: Астана, ул. Токпанова, 8' })}
+        {text('address', 'Адрес', { wide: true, placeholder: 'Например: Астана, мкр Самал, 12, БЦ Spaces' })}
         {text('mapUrl', 'Ссылка на карту', { wide: true, type: 'url', hint: 'Яндекс или 2ГИС: откройте место на карте и скопируйте адрес страницы' })}
         <Field label="Телефон" error={form.error('phone') ?? form.error('phoneHref')} hint={v.phoneHref ? `Ссылка для звонка: ${v.phoneHref}` : 'Например: +7 (777) 088-88-44'}>
           <Input type="tel" maxLength={40} value={v.phone ?? ''} onChange={e => { form.set('phone', e.target.value); form.set('phoneHref', telHref(e.target.value)); }} />
