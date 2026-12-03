@@ -216,7 +216,7 @@ export const offer: Record<Lang, OfferText> = {
       },
       {
         "t": "p",
-        "x": "Компания: ТОО \"AZ GROUP LLC\"\nАдрес: Казахстан, Астана, Жилой массив Ақ-Бұлақ-3 улица АСКАР ТОКПАНОВ, дом 27\nБИН (ИИН): 241140003039\nБанк: АО \"Kaspi Bank\"\nКБе: 17\nБИК: CASPKZKA\nНомер счёта: KZ04722S000042220281\nEmail: info@az-group.kz\nWebsite: https://www.azgroup.kz"
+        "x": "Компания: ТОО \"AZ GROUP LLC\"\nАдрес: Казахстан, Астана, мкр Самал, 12, БЦ Spaces\nБИН (ИИН): 241140003039\nБанк: АО \"Kaspi Bank\"\nКБе: 17\nБИК: CASPKZKA\nНомер счёта: KZ04722S000042220281\nEmail: info@az-group.kz\nWebsite: https://www.azgroup.kz"
       }
     ]
   },
@@ -418,7 +418,7 @@ export const offer: Record<Lang, OfferText> = {
       },
       {
         "t": "p",
-        "x": "Компания: «AZ GROUP LLC» ЖШС\nМекенжайы: Қазақстан Республикасы, Астана қаласы, Ақ-Бұлақ-3 тұрғын алабы Асқар Тоқпанов көшесі, 27 үй\nБСН: 241140003039\nБанк: «Kaspi Bank» АҚ\nКБе: 17\nБСК: CASPKZKA\nШот нөмірі: KZ04722S000042220281\nЭлектрондық пошта: info@az-group.kz\nВеб-сайт: https://www.azgroup.kz"
+        "x": "Компания: «AZ GROUP LLC» ЖШС\nМекенжайы: Қазақстан Республикасы, Астана қаласы, Самал ықшамауданы, 12, Spaces БО\nБСН: 241140003039\nБанк: «Kaspi Bank» АҚ\nКБе: 17\nБСК: CASPKZKA\nШот нөмірі: KZ04722S000042220281\nЭлектрондық пошта: info@az-group.kz\nВеб-сайт: https://www.azgroup.kz"
       }
     ]
   },
@@ -628,7 +628,7 @@ export const offer: Record<Lang, OfferText> = {
       },
       {
         "t": "p",
-        "x": "Company Name: AZ GROUP LLC Limited Liability Partnership\nAddress: 27 Askar Tokpanov Street, Ak-Bulak-3 Residential Area, Astana, Republic of Kazakhstan\nBusiness Identification Number (BIN): 241140003039\nBank: JSC Kaspi Bank\nKBe: 17\nBIC: CASPKZKA\nAccount Number: KZ04722S000042220281\nEmail: info@az-group.kz\nWebsite: https://www.azgroup.kz"
+        "x": "Company Name: AZ GROUP LLC Limited Liability Partnership\nAddress: Samal microdistrict 12, Spaces Business Center, Astana, Republic of Kazakhstan\nBusiness Identification Number (BIN): 241140003039\nBank: JSC Kaspi Bank\nKBe: 17\nBIC: CASPKZKA\nAccount Number: KZ04722S000042220281\nEmail: info@az-group.kz\nWebsite: https://www.azgroup.kz"
       }
     ]
   }
