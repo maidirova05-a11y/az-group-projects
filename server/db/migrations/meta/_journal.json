@@ -64,6 +64,13 @@
       "when": 1793651567052,
       "tag": "0008_admins_email_lower_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796304807124,
+      "tag": "0009_contacts_address",
+      "breakpoints": true
     }
   ]
 }
