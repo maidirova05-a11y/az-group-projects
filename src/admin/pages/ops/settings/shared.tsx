@@ -13,7 +13,7 @@ export type About = z.infer<typeof aboutSetting>;
 
 export const EMPTY: { contacts: Contacts; links: Links; stats: Stats; about: About } = {
   contacts: { address: '', mapUrl: '', phone: '', phoneHref: '', email: '', whatsapp: '', instagram: '', taplink: '', offer: '' },
-  links: { registration: '', cabinet: '', fibonacciResults: '', posterPdf: '', ifo: '', ifoCertificate: '' },
+  links: { registration: '', cabinet: '', fibonacciResults: '', posterPdf: '', regulationPdf: '', ifo: '', ifoCertificate: '' },
   stats: [],
   about: { title: '', pillars: [], directions: [], achievements: [] },
 };

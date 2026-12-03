@@ -222,3 +222,14 @@ export const auditLog = pgTable('audit_log', {
   index('audit_login_failed_created_idx').on(t.createdAt).where(sql`${t.action} = 'login_failed'`),
   index('audit_login_failed_email_idx').on(sql`(${t.details}->>'email')`, t.createdAt).where(sql`${t.action} = 'login_failed'`),
 ]);
+
+/** Выданные сертификаты и дипломы — для проверки подлинности на сайте (/verify). Номер хранится нормализованным (shared/certificates.ts). */
+export const certificates = pgTable('certificates', {
+  id: serial('id').primaryKey(),
+  code: text('code').notNull(),
+  holderName: text('holder_name').notNull(),
+  program: text('program').notNull(),
+  result: text('result').notNull().default(''),
+  issuedOn: date('issued_on'),
+  ...timestamps,
+}, t => [uniqueIndex('certificates_code_uq').on(t.code)]);
