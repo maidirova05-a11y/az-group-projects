@@ -1,0 +1,4 @@
+-- Подзаголовок проекта Fibonacci: «Международные предметные олимпиады» → только математика (ru/kk/en). Правки из админки не затрагиваются.
+UPDATE "projects" SET "tagline" = 'Международная олимпиада по математике', "updated_at" = now() WHERE "slug" = 'fibonacci' AND "tagline" = 'Международные предметные олимпиады';--> statement-breakpoint
+UPDATE "projects" SET "translations" = jsonb_set("translations", '{kk,tagline}', '"Математикадан халықаралық олимпиада"'), "updated_at" = now() WHERE "slug" = 'fibonacci' AND "translations"->'kk'->>'tagline' = 'Халықаралық пәндік олимпиадалар';--> statement-breakpoint
+UPDATE "projects" SET "translations" = jsonb_set("translations", '{en,tagline}', '"International mathematics olympiad"'), "updated_at" = now() WHERE "slug" = 'fibonacci' AND "translations"->'en'->>'tagline' = 'International subject olympiads';

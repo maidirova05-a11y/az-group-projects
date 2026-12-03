@@ -85,6 +85,13 @@
       "when": 1796305488033,
       "tag": "0011_fibonacci_math_only",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796305681931,
+      "tag": "0012_fibonacci_tagline",
+      "breakpoints": true
     }
   ]
 }

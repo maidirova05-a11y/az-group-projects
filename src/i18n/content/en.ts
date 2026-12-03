@@ -77,7 +77,7 @@ const t: ContentTranslationSource = {
   projects: {
     fibonacci: {
       name: 'Fibonacci International Olympiad',
-      tagline: 'International subject olympiads',
+      tagline: 'International mathematics olympiad',
       description:
         'International mathematics olympiad for students in grades 3–12. The national stage takes place in cities across Kazakhstan, and the world final is held in Turkey, Italy and Spain. Winners receive valuable prizes, free trips abroad and grants to leading universities.',
       category: 'Olympiads',
