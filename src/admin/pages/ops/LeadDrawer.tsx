@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Copy, MessageCircle, Phone, Save, Trash2 } from 'lucide-react';
 import { LEAD_STATUSES, leadUpdate, type LeadDTO } from '@shared/schemas';
 import { api } from '../../api';
-import { useAuth } from '../../auth';
 import { Button, Drawer, Field, LEAD_STATUS_LABELS, StatusPill, Textarea, useConfirm, useToast } from '../../ui';
 import { almatyExact, almatyRelative, copyText, telHref, whatsappHref } from './format';
 
@@ -27,7 +26,6 @@ export function leadSourceLabel(l: Pick<LeadDTO, 'utm' | 'referrer'>): string | 
 
 export function LeadDrawer({ lead, onClose, onUpdated, onDeleted }: LeadDrawerProps) {
   const toast = useToast();
-  const { isOwner } = useAuth();
   const confirm = useConfirm();
   const [note, setNote] = useState(lead.note);
   const [noteError, setNoteError] = useState<string | undefined>();
@@ -102,9 +100,7 @@ export function LeadDrawer({ lead, onClose, onUpdated, onDeleted }: LeadDrawerPr
       description={<>Заявка №{lead.id} · {almatyRelative(lead.createdAt)} · <StatusPill status={lead.status} /></>}
       footer={(
         <>
-          {isOwner
-            ? <Button variant="danger" icon={Trash2} onClick={() => void remove()} loading={deleting} style={{ marginRight: 'auto' }}>Удалить</Button>
-            : <span style={{ marginRight: 'auto' }} />}
+          <Button variant="danger" icon={Trash2} onClick={() => void remove()} loading={deleting} style={{ marginRight: 'auto' }}>Удалить</Button>
           <Button variant="ghost" onClick={() => void close()}>Закрыть</Button>
         </>
       )}

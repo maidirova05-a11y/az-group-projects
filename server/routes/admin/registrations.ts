@@ -1,7 +1,7 @@
 /**
  * Регистрации на мероприятия: список с фильтрами, смена статуса/заметки, удаление, выгрузка в CSV.
  * Монтируется на /api/admin/registrations (requireAdmin стоит в app.ts). ipHash наружу не отдаём.
- * Удаление и выгрузка (персональные данные участников) — только владелец.
+ * Выгрузка (персональные данные участников) — только владелец; удалять может любой администратор.
  */
 import { Hono } from 'hono';
 import { and, count, desc, eq, ilike, or, type SQL } from 'drizzle-orm';
@@ -106,7 +106,7 @@ r.patch('/:id', async c => {
   return c.json(toDTO(row));
 });
 
-r.delete('/:id', requireOwner, async c => {
+r.delete('/:id', async c => {
   const id = idParam(c);
   const [row] = await db().delete(t).where(eq(t.id, id)).returning({ id: t.id });
   if (!row) throw notFound('Регистрация');

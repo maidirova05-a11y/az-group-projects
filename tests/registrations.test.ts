@@ -90,7 +90,7 @@ describe('POST /api/registrations', () => {
 });
 
 describe('admin registrations', () => {
-  it('list/filter for editor, status change, CSV and delete only for owner, stats counter', async () => {
+  it('list/filter for editor, status change, CSV only for owner, delete for editor, stats counter', async () => {
     const { program, event } = await paidEvent();
     const name = uniq('Админ-тест');
     await new Client().post('/registrations', valid(program.id, event.id, name), { csrf: false });
@@ -107,7 +107,6 @@ describe('admin registrations', () => {
     expect((await editor.get('/admin/registrations?status=bogus')).status).toBe(400);
 
     expect((await editor.get('/admin/registrations/export.csv')).status).toBe(403);
-    expect((await editor.del(`/admin/registrations/${id}`)).status).toBe(403);
     const owner = await asOwner();
     const csv = await (await owner.get(`/admin/registrations/export.csv?q=${encodeURIComponent(name)}`)).text();
     expect(csv).toContain(name);
@@ -117,7 +116,7 @@ describe('admin registrations', () => {
     expect(stats.counts.registrationsTotal).toBeGreaterThan(0);
     expect(stats.counts.registrationsNew).toBeGreaterThanOrEqual(0);
 
-    expect(await expectJson(await owner.del(`/admin/registrations/${id}`), 200)).toEqual({ ok: true });
+    expect(await expectJson(await editor.del(`/admin/registrations/${id}`), 200)).toEqual({ ok: true });
     expect((await owner.del(`/admin/registrations/${id}`)).status).toBe(404);
   });
 });
