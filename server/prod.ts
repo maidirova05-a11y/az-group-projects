@@ -10,7 +10,7 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono, type Context } from 'hono';
 import { app as api } from './app.js';
-import { renderSeoHtml } from './lib/seo-html.js';
+import { renderPage } from './lib/seo-html.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const dist = path.join(root, 'dist');
@@ -72,7 +72,8 @@ web.route('/', api);
 const indexHtml = readFileSync(path.join(dist, 'index.html'), 'utf8');
 const page = async (c: Context) => {
   const url = new URL(c.req.url);
-  return c.html(await renderSeoHtml(indexHtml, url.pathname, url.search));
+  const { html, status } = await renderPage(indexHtml, url.pathname, url.search);
+  return c.html(html, status);
 };
 web.get('/', page); // до serveStatic: иначе «/» отдаст dist/index.html без подстановки
 

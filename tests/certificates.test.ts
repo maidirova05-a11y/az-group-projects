@@ -43,3 +43,18 @@ describe('seo-html', () => {
     expect(await renderSeoHtml(tpl, '/nope', '')).toBe(tpl);
   });
 });
+
+describe('renderPage status', () => {
+  const tpl = '<html lang="ru"><head><title>x</title><meta name="robots" content="index, follow" /></head><body><div id="root"></div></body></html>';
+  it('404 + noindex for unknown paths and missing projects, 200 for sections', async () => {
+    const { renderPage } = await import('../server/lib/seo-html');
+    const unknown = await renderPage(tpl, '/no-such-page', '');
+    expect(unknown.status).toBe(404);
+    expect(unknown.html).toContain('content="noindex, follow"');
+    expect((await renderPage(tpl, '/projects/no-such-project', '')).status).toBe(404);
+    const ok = await renderPage(tpl, '/en/events', '');
+    expect(ok.status).toBe(200);
+    expect(ok.html).not.toContain('noindex');
+    expect((await renderPage(tpl, '/projects/fibonacci', '')).status).toBe(200);
+  });
+});

@@ -73,6 +73,18 @@ function snapshot(t: (typeof DICT)[Lang], lang: Lang, path: string, c: PublicCon
 
 const cache = new Map<string, { at: number; html: string }>();
 
+const NOINDEX_RE = /(<meta\s+name="robots"\s+content=")[^"]*(")/;
+
+/**
+ * Ответ на адрес страницы: HTML и HTTP-статус. Неизвестный адрес и несуществующий проект — 404 с noindex
+ * (раньше любой адрес отвечал 200 главной — Google считал такие страницы «ложными 404»). Сам сайт при этом открывается.
+ */
+export async function renderPage(template: string, pathname: string, search: string): Promise<{ html: string; status: 200 | 404 }> {
+  if (!parseSitePath(pathname)) return { html: template.replace(NOINDEX_RE, '$1noindex, follow$2'), status: 404 };
+  const html = await renderSeoHtml(template, pathname, search);
+  return { html, status: /<meta\s+name="robots"\s+content="noindex/.test(html) ? 404 : 200 };
+}
+
 export async function renderSeoHtml(template: string, pathname: string, search: string): Promise<string> {
   const parsed = parseSitePath(pathname);
   if (!parsed) return template;

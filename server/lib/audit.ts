@@ -3,6 +3,7 @@ import type { AppEnv } from '../types.js';
 import { db, schema } from '../db/client.js';
 import { log } from './logger.js';
 import { invalidatePublicCache } from './cache.js';
+import { notifyIndexNow } from './indexnow.js';
 
 /** Пишет действие администратора в audit_log. Ошибки журнала не ломают основной запрос. */
 export async function audit(c: Context<AppEnv>, action: 'create' | 'update' | 'delete' | 'reorder' | 'login' | 'logout' | string, entity: string, entityId?: string | number | null, details?: unknown) {
@@ -19,4 +20,6 @@ export async function audit(c: Context<AppEnv>, action: 'create' | 'update' | 'd
   } catch (e) {
     log.error('audit failed', e, { action, entity });
   }
+  // Изменён контент сайта — сообщаем поисковикам (IndexNow), какие страницы обновились.
+  if (action === 'create' || action === 'update' || action === 'delete') void notifyIndexNow(entity, entityId);
 }
