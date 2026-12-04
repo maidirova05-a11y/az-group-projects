@@ -67,7 +67,7 @@ function snapshot(t: (typeof DICT)[Lang], lang: Lang, path: string, c: PublicCon
   else if (path === '/contacts') out.push(li([esc(c.settings.contacts.address), esc(c.settings.contacts.phone), esc(c.settings.contacts.email)]));
   const nav = (['/', '/events', '/projects', '/about', '/news', '/partners', '/faq', '/contacts', '/register', '/verify'] as const)
     .map(p => `<a href="${href(p)}">${esc(t.nav[p === '/' ? 'home' : (p.slice(1) as 'events')].label)}</a>`);
-  out.push(`<nav>${li(nav)}</nav>`);
+  out.push(`<nav>${li(nav)}</nav>`, `<p>${esc(t.layout.footerAbout)}</p>`);
   return `<div style="position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap"><main>${out.join('')}</main></div>`;
 }
 

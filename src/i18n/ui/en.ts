@@ -15,7 +15,7 @@ export const en: Dict = {
       home: {
         title: 'AZ Group — International Olympiads & Competitions for Students in Kazakhstan 2026',
         description: 'Fibonacci and Atlantia olympiads for grades 3–12, the ITECX science congress, the Astana Tech Cup robotics championship, camps and exchange abroad. 2026–2027 calendar, online registration, certificates, diplomas and grants.',
-        keywords: 'international olympiads Kazakhstan, olympiads for school students 2026, Fibonacci olympiad, Atlantia olympiad, ITECX, Astana Tech Cup, robotics championship Astana, summer camp abroad for students, international education company Kazakhstan, student competitions Central Asia, AZ Group, Fibonacci olympiads, maths olympiads, education projects, international programmes, competitions for students, grant, science conference, education festivals, international camps, student exchange programmes',
+        keywords: 'AZ Group, АЗ Групп, Азгруп, аз груп, AZGroup, azgroup.kz, international olympiads Kazakhstan, olympiads for school students 2026, Fibonacci olympiad, Atlantia olympiad, ITECX, Astana Tech Cup, robotics championship Astana, summer camp abroad for students, international education company Kazakhstan, student competitions Central Asia, AZ Group, Fibonacci olympiads, maths olympiads, education projects, international programmes, competitions for students, grant, science conference, education festivals, international camps, student exchange programmes',
       },
       events: {
         title: 'Olympiad & Competition Calendar 2026–2027 for Students — AZ Group',
@@ -107,7 +107,7 @@ export const en: Dict = {
     whatsapp: 'AZ Group on WhatsApp',
     mail: 'Send us an email',
     leaveRequest: 'Send a request',
-    footerAbout: 'A leading international education company in Kazakhstan and the CIS.',
+    footerAbout: 'AZ Group (АЗ Групп) is a leading international education company in Kazakhstan and the CIS: school olympiads, science competitions, robotics and camps abroad.',
     offer: 'Public offer',
     privacy: 'Privacy Policy',
     verify: 'Certificate check',

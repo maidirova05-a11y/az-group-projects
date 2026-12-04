@@ -24,7 +24,7 @@ export function organization(settings: PublicContent['settings'], t: Dict, lang:
     '@type': ['Organization', 'EducationalOrganization'],
     '@id': ORG_ID,
     name: 'AZ Group',
-    alternateName: ['AZ Group Kazakhstan', 'АЗ Групп'],
+    alternateName: BRAND_NAMES,
     url: pageUrl('/', lang),
     // Google принимает логотип только растровым (не SVG), не меньше 112×112.
     logo: `${SITE_ORIGIN}/icon-512.png`,
@@ -42,6 +42,9 @@ export function organization(settings: PublicContent['settings'], t: Dict, lang:
   };
 }
 
+/** Как ещё пишут название компании в поиске (кириллицей, слитно, с ошибками) — Google и Яндекс связывают их с сайтом. */
+export const BRAND_NAMES = ['AZ Group Kazakhstan', 'АЗ Групп', 'АЗ Груп', 'Аз Групп', 'Азгруп', 'Азгрупп', 'AZGroup', 'AZ Grup', 'Az-Group', 'AZ GROUP LLC'];
+
 /** Сайт с поиском по мероприятиям: /events?q=… */
 export function website(lang: Lang, t: Dict): object {
   return {
@@ -49,6 +52,7 @@ export function website(lang: Lang, t: Dict): object {
     '@id': SITE_ID,
     url: pageUrl('/', lang),
     name: 'AZ Group',
+    alternateName: BRAND_NAMES,
     description: t.seo.pages.home.description,
     inLanguage: LOCALE[lang],
     publisher: { '@id': ORG_ID },
