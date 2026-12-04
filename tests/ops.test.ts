@@ -101,9 +101,8 @@ describe('admin leads', () => {
 
   it('DELETE lead', async () => {
     const id = ids[1];
-    // Удалять заявки может только владелец
-    expect((await editor.del(`/admin/leads/${id}`)).status).toBe(403);
-    expect(await expectJson(await owner.del(`/admin/leads/${id}`), 200)).toEqual({ ok: true });
+    // Удалять заявки может и редактор
+    expect(await expectJson(await editor.del(`/admin/leads/${id}`), 200)).toEqual({ ok: true });
     expect((await owner.del(`/admin/leads/${id}`)).status).toBe(404);
     await db().delete(schema.leads).where(inArray(schema.leads.id, ids));
   });

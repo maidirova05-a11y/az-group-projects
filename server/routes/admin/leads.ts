@@ -81,7 +81,7 @@ export function csvCell(v: unknown): string {
   return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-// Выгрузка всех заявок (персональные данные) и удаление — только владелец.
+// Выгрузка всех заявок (персональные данные) — только владелец; удалять заявки может любой администратор.
 r.get('/export.csv', requireOwner, async c => {
   const where = filters(c.req.query('status'), c.req.query('q'));
   const rows = await db().select(cols).from(leads).where(where).orderBy(desc(leads.createdAt), desc(leads.id));
@@ -110,7 +110,7 @@ r.patch('/:id', async c => {
   return c.json(toDTO(row));
 });
 
-r.delete('/:id', requireOwner, async c => {
+r.delete('/:id', async c => {
   const id = idParam(c);
   const [row] = await db().delete(leads).where(eq(leads.id, id)).returning({ id: leads.id });
   if (!row) throw notFound('Заявка');

@@ -46,7 +46,6 @@ function query(tab: Tab, q: string, program: string, extra: Record<string, strin
 function RegistrationDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: RegistrationDTO; onClose: () => void; onUpdated: (r: RegistrationDTO) => void; onDeleted: () => void }) {
   const toast = useToast();
   const confirm = useConfirm();
-  const { isOwner } = useAuth();
   const [note, setNote] = useState(reg.note);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -76,7 +75,7 @@ function RegistrationDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: Regis
       description={<>Регистрация №{reg.id} · {almatyRelative(reg.createdAt)} · <RegPill status={reg.status} /></>}
       footer={(
         <>
-          {isOwner ? <Button variant="danger" icon={Trash2} onClick={() => void remove()} loading={busy === 'delete'} style={{ marginRight: 'auto' }}>Удалить</Button> : <span style={{ marginRight: 'auto' }} />}
+          <Button variant="danger" icon={Trash2} onClick={() => void remove()} loading={busy === 'delete'} style={{ marginRight: 'auto' }}>Удалить</Button>
           <Button variant="ghost" onClick={onClose}>Закрыть</Button>
         </>
       )}
