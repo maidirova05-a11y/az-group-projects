@@ -158,8 +158,13 @@ export const leads = pgTable('leads', {
   referrer: text('referrer'),
   /** UTM-метки первого визита: { source?, medium?, campaign?, term?, content? } — чтобы видеть, какие запросы и кампании приводят заявки. */
   utm: jsonb('utm').$type<LeadUtm>(),
+  /** Откуда заявка: site — форма сайта, app — приложение AZ Group (app.azgroup.kz, см. server/lib/app-sync.ts). */
+  source: text('source').notNull().default('site'),
+  /** Для заявок из приложения: «<вид>:<id в приложении>» — защита от повторного импорта. */
+  externalId: text('external_id'),
   ...timestamps,
 }, t => [
+  uniqueIndex('leads_external_uq').on(t.externalId),
   index('leads_status_idx').on(t.status),
   index('leads_created_idx').on(t.createdAt),
   // Поиск дублей (тот же телефон за последние минуты) и фильтр по IP для лимита частоты.
@@ -233,3 +238,10 @@ export const certificates = pgTable('certificates', {
   issuedOn: date('issued_on'),
   ...timestamps,
 }, t => [uniqueIndex('certificates_code_uq').on(t.code)]);
+
+/** Курсоры импорта из приложения AZ Group: последний импортированный id по каждой таблице приложения. */
+export const appSync = pgTable('app_sync', {
+  key: text('key').primaryKey(),
+  lastId: integer('last_id').notNull().default(0),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});

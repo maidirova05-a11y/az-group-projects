@@ -82,3 +82,11 @@ certbot --nginx -d azgroup.kz -d www.azgroup.kz -d az-group.kz -d www.az-group.k
 - `server/prod.ts` — новый production-сервер (заменяет Vercel Functions + rewrites + headers; CSP берётся из `vercel.json`, поэтому `node scripts/csp-hashes.mjs --check` по-прежнему актуален).
 - `package.json`: `npm start`, `db:migrate:prod`, `admin:create:prod` (читают `.env.production`).
 - `vercel.json`, `api/index.ts`, `scripts/vercel-build.mjs` оставлены — пока Vercel нужен как запасной вариант.
+
+## Заявки из приложения AZ Group
+
+Сайт раз в минуту читает новые заявки из базы приложения AZ Group (тот же сервер) и показывает их в админке «Заявки» с пометкой «Приложение» (фильтр «Источник»). Код — `server/lib/app-sync.ts`.
+
+- Подключение — переменная `APP_DATABASE_URL` в `.env.production`: отдельная роль с правом только `SELECT` на `core_application`, `core_opportunityapplication`, `core_event`, `core_project`. В базу приложения сайт ничего не пишет.
+- Без переменной импорт выключен. Ошибки подключения пишутся в журнал службы (`journalctl -u azgroup-site`, строки `app-sync`).
+- Каждая заявка импортируется один раз (`leads.external_id`, курсоры — таблица `app_sync`). Статус и заметка в админке сайта ведутся отдельно от приложения. Дата рождения и анкетные ответы не копируются.

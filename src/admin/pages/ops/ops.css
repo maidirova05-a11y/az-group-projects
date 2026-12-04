@@ -14,6 +14,7 @@
 .ops-page { font-size: 12.5px; color: var(--muted); max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: middle; }
 .data-table tr.ops-unread td.td-primary { font-weight: 600; }
 .ops-name { display: grid; gap: 1px; }
+.ops-src-app { justify-self: start; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: var(--brand-soft); color: var(--brand-dark); }
 .ops-name small { font-size: 12px; color: var(--muted); font-weight: 500; }
 .ops-check-cell { width: 36px; }
 

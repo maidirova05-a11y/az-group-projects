@@ -4,6 +4,7 @@
  * Заголовки и CSP читаются из vercel.json — единый источник, `node scripts/csp-hashes.mjs --check` продолжает работать.
  * Запуск: `npm start` (порт PORT, по умолчанию 3000; слушает только 127.0.0.1 — снаружи стоит nginx).
  */
+import { startAppSync } from './lib/app-sync.js';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { serve } from '@hono/node-server';
@@ -86,4 +87,5 @@ web.get('/*', async (c, next) => (/\.[A-Za-z0-9]+$/.test(c.req.path) ? next() : 
 web.notFound(c => c.text('Not found', 404));
 
 const port = Number(process.env.PORT) || 3000;
+startAppSync(); // заявки из приложения AZ Group → «Заявки» (если задан APP_DATABASE_URL)
 serve({ fetch: web.fetch, port, hostname: process.env.HOST || '127.0.0.1' }, () => console.log(`AZ Group: http://127.0.0.1:${port}`));

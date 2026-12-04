@@ -25,9 +25,17 @@ const LIMIT = 30;
 
 const isTab = (v: string | null): v is Tab => v === 'all' || (LEAD_STATUSES as readonly string[]).includes(v ?? '');
 
-function leadsQuery(tab: Tab, q: string, extra: Record<string, string | number> = {}) {
+type Source = 'all' | LeadDTO['source'];
+const SOURCES: { value: Source; label: string }[] = [
+  { value: 'all', label: 'Все источники' },
+  { value: 'site', label: 'Сайт' },
+  { value: 'app', label: 'Приложение' },
+];
+
+function leadsQuery(tab: Tab, q: string, source: Source, extra: Record<string, string | number> = {}) {
   const p = new URLSearchParams();
   if (tab !== 'all') p.set('status', tab);
+  if (source !== 'all') p.set('source', source);
   if (q.trim()) p.set('q', q.trim());
   for (const [k, v] of Object.entries(extra)) p.set(k, String(v));
   const s = p.toString();
@@ -42,6 +50,8 @@ export default function LeadsPage() {
   const rawTab = query.get('status');
   const tab: Tab = isTab(rawTab) ? rawTab : 'new';
   const q = query.get('q') ?? '';
+  const rawSource = query.get('source');
+  const source: Source = rawSource === 'app' || rawSource === 'site' ? rawSource : 'all';
   const page = Math.max(1, Number(query.get('page')) || 1);
 
   const [rows, setRows] = useState<LeadDTO[] | null>(null);
@@ -54,7 +64,7 @@ export default function LeadsPage() {
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
 
-  const listUrl = `/admin/leads${leadsQuery(tab, q, { page, limit: LIMIT })}`;
+  const listUrl = `/admin/leads${leadsQuery(tab, q, source, { page, limit: LIMIT })}`;
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -75,10 +85,10 @@ export default function LeadsPage() {
 
   const loadCounts = useCallback(async () => {
     try {
-      const res = await Promise.all(TABS.map(t => api.get<{ total: number }>(`/admin/leads${leadsQuery(t.value, q, { limit: 1 })}`)));
+      const res = await Promise.all(TABS.map(t => api.get<{ total: number }>(`/admin/leads${leadsQuery(t.value, q, source, { limit: 1 })}`)));
       setCounts(Object.fromEntries(TABS.map((t, i) => [t.value, res[i].total])));
     } catch { /* счётчики — не критично */ }
-  }, [q]);
+  }, [q, source]);
 
   useEffect(() => {
     const c = new AbortController();
@@ -137,7 +147,7 @@ export default function LeadsPage() {
     },
     {
       key: 'name', header: 'Имя', primary: true,
-      render: l => <span className="ops-name">{l.name}<small>{l.topic}</small></span>,
+      render: l => <span className="ops-name">{l.name}{l.source === 'app' && <span className="ops-src-app">Приложение</span>}<small>{l.topic}</small></span>,
     },
     {
       key: 'createdAt', header: 'Дата',
@@ -145,7 +155,7 @@ export default function LeadsPage() {
     },
     {
       key: 'phone', header: 'Телефон',
-      render: l => (
+      render: l => !l.phone ? <span className="muted">—</span> : (
         <span className="ops-phone">
           <a className="ops-tel mono" href={telHref(l.phone)}>{l.phone}</a>
           <IconButton icon={Copy} label="Копировать номер" size="sm" onClick={() => void copy(l.phone)} />
@@ -173,14 +183,14 @@ export default function LeadsPage() {
 
   // Выгрузка и удаление заявок — только у владельца (сервер тоже проверяет).
   const { isOwner } = useAuth();
-  const exportHref = `/api/admin/leads/export.csv${leadsQuery(tab, q)}`;
+  const exportHref = `/api/admin/leads/export.csv${leadsQuery(tab, q, source)}`;
   const tabLabel = TABS.find(t => t.value === tab)?.label ?? '';
 
   return (
     <>
       <PageHeader
         title="Заявки"
-        description="Заявки с форм сайта. Нажмите на строку, чтобы открыть заявку, сменить статус и оставить заметку."
+        description="Заявки с форм сайта и из приложения AZ Group. Нажмите на строку, чтобы открыть заявку, сменить статус и оставить заметку."
         actions={(
           <>
             <IconButton icon={RefreshCw} label="Обновить" variant="ghost" onClick={refreshAll} loading={loading && !!rows} />
@@ -198,6 +208,12 @@ export default function LeadsPage() {
             value={tab}
             onChange={v => setQuery({ status: v === 'new' ? null : v, page: null })}
             options={TABS.map(t => ({ ...t, count: counts[t.value] }))}
+          />
+          <Segmented
+            label="Источник заявок"
+            value={source}
+            onChange={v => setQuery({ source: v === 'all' ? null : v, page: null })}
+            options={SOURCES}
           />
         </Toolbar>
 
