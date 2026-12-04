@@ -112,6 +112,8 @@ export function events(programs: ProgramDTO[], today: string, lang: Lang, projec
           ? { '@type': 'VirtualLocation', url: pageUrl('/events', lang) }
           : { '@type': 'Place', name: place, address: place },
         organizer: { '@id': ORG_ID },
+        // Проводит мероприятие сама компания (Google просит performer у Event).
+        performer: { '@type': 'Organization', name: 'AZ Group', url: SITE_ORIGIN },
         image: absoluteImage(project?.logo) ?? DEFAULT_OG_IMAGE,
         url: `${pageUrl('/events', lang)}?q=${encodeURIComponent(p.name)}`,
         inLanguage: LOCALE[lang],
