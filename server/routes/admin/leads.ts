@@ -18,26 +18,28 @@ const r = new Hono<AppEnv>();
 /** Колонки без ipHash. */
 const cols = {
   id: leads.id, name: leads.name, phone: leads.phone, topic: leads.topic, message: leads.message,
-  page: leads.page, status: leads.status, note: leads.note, lang: leads.lang, referrer: leads.referrer, utm: leads.utm,
+  page: leads.page, status: leads.status, note: leads.note, lang: leads.lang, referrer: leads.referrer, utm: leads.utm, source: leads.source,
   createdAt: leads.createdAt, updatedAt: leads.updatedAt,
 };
-type Row = Omit<typeof leads.$inferSelect, 'ipHash'>;
+type Row = Omit<typeof leads.$inferSelect, 'ipHash' | 'externalId'>;
 
 const toDTO = (l: Row): LeadDTO => ({
-  ...l, lang: (LANGS as readonly string[]).includes(l.lang ?? '') ? (l.lang as Lang) : null, utm: l.utm ?? null,
+  ...l, source: l.source === 'app' ? 'app' : 'site', lang: (LANGS as readonly string[]).includes(l.lang ?? '') ? (l.lang as Lang) : null, utm: l.utm ?? null,
   createdAt: l.createdAt.toISOString(), updatedAt: l.updatedAt.toISOString(),
 });
 
 /** Источник заявки одной строкой для CSV: utm_source / medium / campaign, иначе хост перехода. */
-export const leadSource = (l: { utm: LeadUtm | null; referrer: string | null }) => {
+export const leadSource = (l: { utm: LeadUtm | null; referrer: string | null; source?: string }) => {
+  if (l.source === 'app') return 'приложение AZ Group';
   const u = l.utm;
   if (u && (u.source || u.medium || u.campaign)) return [u.source, u.medium, u.campaign].filter(Boolean).join(' / ');
   return l.referrer ?? '';
 };
 
 /** Условие WHERE из ?status=&q=. */
-function filters(status?: string, q?: string): SQL | undefined {
+function filters(status?: string, q?: string, source?: string): SQL | undefined {
   const conds: SQL[] = [];
+  if (source === 'app' || source === 'site') conds.push(eq(leads.source, source));
   if (status) {
     if (!(LEAD_STATUSES as readonly string[]).includes(status)) throw new ApiFail(400, 'bad_status', 'Некорректный статус');
     conds.push(eq(leads.status, status as (typeof LEAD_STATUSES)[number]));
@@ -56,7 +58,7 @@ const posInt = (v: string | undefined, def: number, max = Number.MAX_SAFE_INTEGE
 };
 
 r.get('/', async c => {
-  const where = filters(c.req.query('status'), c.req.query('q'));
+  const where = filters(c.req.query('status'), c.req.query('q'), c.req.query('source'));
   const page = posInt(c.req.query('page'), 1);
   const limit = posInt(c.req.query('limit'), 50, 200);
   const [items, [{ total }]] = await Promise.all([
@@ -83,7 +85,7 @@ export function csvCell(v: unknown): string {
 
 // Выгрузка всех заявок (персональные данные) — только владелец; удалять заявки может любой администратор.
 r.get('/export.csv', requireOwner, async c => {
-  const where = filters(c.req.query('status'), c.req.query('q'));
+  const where = filters(c.req.query('status'), c.req.query('q'), c.req.query('source'));
   const rows = await db().select(cols).from(leads).where(where).orderBy(desc(leads.createdAt), desc(leads.id));
   const header = ['id', 'дата', 'имя', 'телефон', 'тема', 'сообщение', 'страница', 'язык', 'источник', 'utm_term', 'статус', 'заметка'];
   const lines = [header.join(';')];

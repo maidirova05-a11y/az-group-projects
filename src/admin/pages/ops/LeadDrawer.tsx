@@ -18,7 +18,8 @@ export interface LeadDrawerProps {
 const LANG_LABELS: Record<string, string> = { ru: 'русский', kk: 'казахский', en: 'английский' };
 
 /** Источник заявки: UTM (source / medium / campaign) либо сайт, с которого перешли; null — прямой заход. */
-export function leadSourceLabel(l: Pick<LeadDTO, 'utm' | 'referrer'>): string | null {
+export function leadSourceLabel(l: Pick<LeadDTO, 'utm' | 'referrer'> & { source?: LeadDTO['source'] }): string | null {
+  if (l.source === 'app') return 'приложение AZ Group';
   const u = l.utm;
   if (u && (u.source || u.medium || u.campaign)) return [u.source, u.medium, u.campaign].filter(Boolean).join(' / ');
   return l.referrer || null;
@@ -107,12 +108,14 @@ export function LeadDrawer({ lead, onClose, onUpdated, onDeleted }: LeadDrawerPr
     >
       <div className="ops-contact-actions">
         {tel && <a className="btn btn-primary" href={tel}><Phone size={18} aria-hidden="true" />Позвонить</a>}
+{lead.phone && <>
         <a className="btn btn-ghost" href={whatsappHref(lead.phone)} target="_blank" rel="noreferrer"><MessageCircle size={18} aria-hidden="true" className="ops-wa" />WhatsApp</a>
         <Button variant="ghost" icon={Copy} onClick={async () => { if (await copyText(lead.phone)) toast.success('Номер скопирован'); else toast.error('Не удалось скопировать'); }}>Копировать номер</Button>
+        </>}
       </div>
 
       <dl className="ops-lead-meta">
-        <dt>Телефон</dt><dd>{tel ? <a href={tel} className="mono">{lead.phone}</a> : lead.phone}</dd>
+        <dt>Телефон</dt><dd>{tel ? <a href={tel} className="mono">{lead.phone}</a> : lead.phone || '—'}</dd>
         <dt>Тема</dt><dd>{lead.topic}</dd>
         <dt>Получена</dt><dd>{almatyExact(lead.createdAt)} <span className="muted">(Алматы)</span></dd>
         <dt>Страница</dt><dd>{lead.page ? <span className="mono">{lead.page}</span> : '—'}{lead.lang && <span className="muted"> · {LANG_LABELS[lead.lang] ?? lead.lang}</span>}</dd>

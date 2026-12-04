@@ -262,6 +262,8 @@ export interface LeadDTO {
   status: (typeof LEAD_STATUSES)[number]; note: string;
   /** Язык страницы, источник перехода и UTM-метки — откуда пришла заявка (null, если неизвестно). */
   lang: Lang | null; referrer: string | null; utm: LeadUtm | null;
+  /** site — форма сайта, app — приложение AZ Group. */
+  source: 'site' | 'app';
   createdAt: string; updatedAt: string;
 }
 export interface AdminDTO { id: number; email: string; name: string; role: (typeof ADMIN_ROLES)[number]; active: boolean; lastLoginAt: string | null }
