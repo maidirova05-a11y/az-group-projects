@@ -234,7 +234,11 @@ export interface RegistrationDTO {
  * Ответ POST /api/registrations: номер регистрации и что делать дальше (оплата, если она нужна).
  * receiptToken — секрет для загрузки чека об оплате (POST /api/registrations/:id/receipt), хранится только в браузере участника.
  */
-export interface RegistrationCreated { ok: true; id: number; amount: number | null; paymentUrl: string | null; receiptToken?: string }
+/**
+ * receiptUrl — куда загружать чек: регистрации на олимпиады Atlantia/Fibonacci попадают в раздел «Олимпиады»
+ * (/api/olympiad/registrations/:id/receipt), остальные — /api/registrations/:id/receipt.
+ */
+export interface RegistrationCreated { ok: true; id: number; amount: number | null; paymentUrl: string | null; receiptToken?: string; receiptUrl?: string }
 
 // ---------- Чеки об оплате ----------
 /** Максимальный размер файла чека (nginx пропускает запросы до 1 МБ; фото сайт заранее сжимает). */
@@ -251,8 +255,10 @@ export interface ReceiptDTO { id: number; fileName: string; mime: (typeof RECEIP
  * в общей базе: всё проверяется в админке AZ Group («Олимпиады»).
  */
 export const OLYMPIAD_SITES = ['atlantia', 'fibonacci'] as const;
-export const OLYMPIAD_TRACKS = { atlantia: ['subjects', 'robotics'], fibonacci: ['math'] } as const satisfies Record<(typeof OLYMPIAD_SITES)[number], readonly string[]>;
+export const OLYMPIAD_TRACKS = { atlantia: ['subjects', 'robotics'], fibonacci: ['math', 'robotics'] } as const satisfies Record<(typeof OLYMPIAD_SITES)[number], readonly string[]>;
 export const OLYMPIAD_STAGES = ['republic', 'international'] as const;
+/** Значение offer у анкет, пришедших с формы azgroup.kz/register: оферту сайта олимпиады участник не видел. */
+export const AZGROUP_REGISTER_OFFER = 'azgroup.kz/register';
 /** new — анкета заполнена, receipt — чек загружен и ждёт проверки, confirmed — оплата подтверждена, rejected — чек отклонён. */
 export const OLYMPIAD_STATUSES = ['new', 'receipt', 'confirmed', 'rejected', 'cancelled', 'spam'] as const;
 export type OlympiadSite = (typeof OLYMPIAD_SITES)[number];

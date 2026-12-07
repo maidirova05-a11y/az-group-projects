@@ -106,6 +106,13 @@
       "when": 1796684470630,
       "tag": "0014_olympiad_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796687561184,
+      "tag": "0015_olympiad_from_registrations",
+      "breakpoints": true
     }
   ]
 }
