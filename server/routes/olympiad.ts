@@ -1,0 +1,130 @@
+/**
+ * Регистрации на олимпиады с сайтов atlantia-olympiads.kz и fibonacci-olympiads.kz.
+ * Анкета и оферта — на сайте олимпиады (assets/register.js), сюда приходят ответы; запросы кросс-доменные (CORS).
+ *
+ *  POST /api/olympiad/registrations              (olympiadInput, JSON) → 201 { ok, id, token }
+ *  POST /api/olympiad/registrations/:id/status   { token }             → OlympiadPublicStatus
+ *  POST /api/olympiad/registrations/:id/receipt  multipart: token, file → OlympiadPublicStatus (статус → receipt)
+ *
+ * token — секрет, который знает только браузер участника (в базе — sha256). Cookie не используются,
+ * поэтому CSRF-проверка не нужна; CORS открыт только для сайтов олимпиад (и localhost для разработки).
+ * Защита: ловушка website, 20 регистраций с IP за 10 минут, повтор той же анкеты за 10 минут не создаёт дубль.
+ */
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { and, count, eq, gt, notInArray, sql } from 'drizzle-orm';
+import type { AppEnv } from '../types.js';
+import { db, schema } from '../db/client.js';
+import { ApiFail, assertJson, body, idParam } from '../lib/http.js';
+import { clientIp, hashIp } from '../lib/ratelimit.js';
+import { hashToken, newToken, readReceiptUpload, storeReceipt, tokenMatches } from '../lib/receipts.js';
+import {
+  olympiadInput, type OlympiadCreated, type OlympiadPublicStatus, type OlympiadSite, type OlympiadStage, type OlympiadStatus, type OlympiadTrack,
+} from '../../shared/schemas.js';
+import { cleanReferrer, cleanUtm, line, multiline, parseLeadLang } from './leads.js';
+
+export const OLYMPIAD_LIMIT = 20;
+const WINDOW_MINUTES = 10;
+const DEDUPE_MINUTES = 10;
+
+/** Сайты, с которых принимаются анкеты (+ localhost для разработки сайтов олимпиад). */
+const ORIGIN_RE = /^https:\/\/(www\.)?(atlantia-olympiads|fibonacci-olympiads)\.kz$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+export const isOlympiadOrigin = (o: string) => ORIGIN_RE.test(o);
+
+const { olympiadRegistrations: t } = schema;
+const r = new Hono<AppEnv>();
+
+r.use('*', cors({
+  origin: o => (isOlympiadOrigin(o) ? o : null),
+  allowMethods: ['POST', 'OPTIONS'],
+  allowHeaders: ['Content-Type'],
+  maxAge: 600,
+}));
+r.use('*', async (c, next) => { await next(); c.header('Cache-Control', 'no-store'); });
+
+r.post('/registrations', async c => {
+  assertJson(c);
+  const raw: unknown = await c.req.json().catch(() => null);
+  if (raw && typeof raw === 'object' && 'website' in raw && typeof raw.website === 'string' && raw.website.trim() !== '') {
+    return c.json({ ok: true, id: 0, token: newToken() } satisfies OlympiadCreated, 201);
+  }
+  const input = await body(c, olympiadInput);
+  const reg = {
+    site: input.site,
+    track: input.track,
+    stage: input.stage,
+    participantName: line(input.participantName),
+    phone: line(input.phone),
+    email: input.email ? line(input.email).toLowerCase() || null : null,
+    answers: input.answers.map(a => ({ key: a.key, label: line(a.label), value: multiline(a.value) })),
+    offer: line(input.offer),
+    lang: parseLeadLang(input.lang),
+    referrer: cleanReferrer(input.referrer, c.req.header('host')),
+    utm: cleanUtm(input.utm),
+  };
+  if (!reg.participantName) throw new ApiFail(422, 'validation', 'Проверьте поля формы', { participantName: 'ФИО участника: обязательно' });
+
+  const token = newToken();
+  const tokenHash = hashToken(token);
+  const ipHash = hashIp(clientIp(c));
+  const id = await db().transaction(async tx => {
+    await tx.execute(sql`select pg_advisory_xact_lock(4, hashtext(${ipHash}))`);
+    const [{ n }] = await tx.select({ n: count() }).from(t)
+      .where(and(eq(t.ipHash, ipHash), gt(t.createdAt, sql`now() - make_interval(mins => ${WINDOW_MINUTES})`)));
+    if (n >= OLYMPIAD_LIMIT) return null;
+    await tx.execute(sql`select pg_advisory_xact_lock(5, hashtext(${reg.phone}))`);
+    const [dup] = await tx.select({ id: t.id }).from(t).where(and(
+      eq(t.phone, reg.phone), eq(t.participantName, reg.participantName),
+      eq(t.site, reg.site), eq(t.track, reg.track), eq(t.stage, reg.stage),
+      gt(t.createdAt, sql`now() - make_interval(mins => ${DEDUPE_MINUTES})`),
+    )).limit(1);
+    if (dup) {
+      // Повторная отправка (двойной клик, обновили страницу): тот же номер, новый токен — старый перестаёт действовать.
+      await tx.update(t).set({ tokenHash, answers: reg.answers, email: reg.email, updatedAt: new Date() }).where(eq(t.id, dup.id));
+      return dup.id;
+    }
+    const [row] = await tx.insert(t).values({ ...reg, tokenHash, ipHash }).returning({ id: t.id });
+    return row.id;
+  });
+  if (id == null) throw new ApiFail(429, 'rate_limited', 'Слишком много регистраций, попробуйте позже', undefined, WINDOW_MINUTES * 60);
+  return c.json({ ok: true, id, token } satisfies OlympiadCreated, 201);
+});
+
+type Row = typeof t.$inferSelect;
+async function ownRow(id: number, token: unknown): Promise<Row> {
+  const [row] = await db().select().from(t).where(eq(t.id, id)).limit(1);
+  // Одинаковый ответ для «нет такой» и «чужой токен»: нельзя перебором узнать, какие номера существуют.
+  if (!row || !tokenMatches(row.tokenHash, token)) throw new ApiFail(403, 'bad_token', 'Ссылка для загрузки чека недействительна');
+  return row;
+}
+
+async function publicStatus(row: Row): Promise<OlympiadPublicStatus> {
+  const [{ n }] = await db().select({ n: count() }).from(schema.receipts)
+    .where(and(eq(schema.receipts.ownerKind, 'olympiad'), eq(schema.receipts.ownerId, row.id)));
+  return {
+    id: row.id, site: row.site as OlympiadSite, track: row.track as OlympiadTrack, stage: row.stage as OlympiadStage,
+    status: row.status as OlympiadStatus, receipts: n, rejectReason: row.status === 'rejected' ? row.rejectReason : '',
+  };
+}
+
+r.post('/registrations/:id/status', async c => {
+  const id = idParam(c);
+  assertJson(c);
+  const raw = (await c.req.json().catch(() => null)) as { token?: unknown } | null;
+  return c.json(await publicStatus(await ownRow(id, raw?.token)));
+});
+
+r.post('/registrations/:id/receipt', async c => {
+  const id = idParam(c);
+  const file = await readReceiptUpload(c);
+  const row = await ownRow(id, file.token);
+  if (row.status === 'confirmed') throw new ApiFail(409, 'already_confirmed', 'Оплата уже подтверждена — загружать чек не нужно');
+  if (row.status === 'cancelled' || row.status === 'spam') throw new ApiFail(409, 'closed', 'Регистрация отменена — свяжитесь с менеджером');
+  await storeReceipt('olympiad', id, file);
+  // Статус не трогаем, если менеджер успел подтвердить или отменить регистрацию, пока файл загружался.
+  const [updated] = await db().update(t).set({ status: 'receipt', rejectReason: '', receiptAt: new Date(), updatedAt: new Date() })
+    .where(and(eq(t.id, id), notInArray(t.status, ['confirmed', 'cancelled', 'spam']))).returning();
+  return c.json(await publicStatus(updated ?? row));
+});
+
+export default r;

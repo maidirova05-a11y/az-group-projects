@@ -4,10 +4,10 @@
  * Миграции генерируются командой `npm run db:generate` в server/db/migrations.
  */
 import type { TranslatableFields, Translations } from '../../shared/i18n.js';
-import type { LeadUtm } from '../../shared/schemas.js';
+import type { LeadUtm, OlympiadAnswer } from '../../shared/schemas.js';
 import { sql } from 'drizzle-orm';
 import {
-  boolean, date, index, integer, jsonb, pgEnum, pgTable, real, serial, text, timestamp, uniqueIndex,
+  boolean, customType, date, index, integer, jsonb, pgEnum, pgTable, real, serial, text, timestamp, uniqueIndex,
 } from 'drizzle-orm/pg-core';
 
 export const adminRole = pgEnum('admin_role', ['owner', 'editor']);
@@ -16,6 +16,9 @@ export const partnerGroup = pgEnum('partner_group', ['schools', 'org', 'gov']);
 export const projectKind = pgEnum('project_kind', ['site', 'program']);
 export const leadStatus = pgEnum('lead_status', ['new', 'in_progress', 'done', 'spam']);
 export const registrationStatus = pgEnum('registration_status', ['new', 'confirmed', 'paid', 'cancelled', 'spam']);
+export const olympiadStatus = pgEnum('olympiad_status', ['new', 'receipt', 'confirmed', 'rejected', 'cancelled', 'spam']);
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
 
 /** Переводы kk/en переводимых полей (русский — в обычных колонках). См. shared/i18n.ts. */
 const translations = <T>() => jsonb('translations').$type<Translations<T>>().notNull().default({});
@@ -202,6 +205,10 @@ export const registrations = pgTable('registrations', {
   status: registrationStatus('status').notNull().default('new'),
   note: text('note').notNull().default(''),
   ipHash: text('ip_hash'),
+  /** sha256 секрета, выданного браузеру при регистрации: с ним участник загружает чек об оплате. */
+  receiptTokenHash: text('receipt_token_hash'),
+  /** Когда загружен последний чек (null — чека нет). */
+  receiptAt: timestamp('receipt_at', { withTimezone: true }),
   ...timestamps,
 }, t => [
   index('registrations_status_idx').on(t.status),
@@ -245,3 +252,57 @@ export const appSync = pgTable('app_sync', {
   lastId: integer('last_id').notNull().default(0),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Регистрации на олимпиады с сайтов atlantia-olympiads.kz и fibonacci-olympiads.kz (анкета → оферта → оплата → чек).
+ * Поля анкеты задаёт сайт олимпиады, здесь они хранятся как есть (answers: ключ, подпись, значение).
+ */
+export const olympiadRegistrations = pgTable('olympiad_registrations', {
+  id: serial('id').primaryKey(),
+  /** atlantia | fibonacci */
+  site: text('site').notNull(),
+  /** subjects | robotics (Atlantia), math (Fibonacci) */
+  track: text('track').notNull(),
+  /** republic | international */
+  stage: text('stage').notNull(),
+  participantName: text('participant_name').notNull(),
+  phone: text('phone').notNull(),
+  email: text('email'),
+  answers: jsonb('answers').$type<OlympiadAnswer[]>().notNull().default([]),
+  /** Какая оферта принята и когда. */
+  offer: text('offer').notNull(),
+  offerAcceptedAt: timestamp('offer_accepted_at', { withTimezone: true }).notNull().defaultNow(),
+  lang: text('lang'),
+  referrer: text('referrer'),
+  utm: jsonb('utm').$type<LeadUtm>(),
+  /** sha256 секрета участника (загрузка чека, просмотр статуса). */
+  tokenHash: text('token_hash').notNull(),
+  status: olympiadStatus('status').notNull().default('new'),
+  /** Причина отклонения чека — показывается участнику. */
+  rejectReason: text('reject_reason').notNull().default(''),
+  note: text('note').notNull().default(''),
+  receiptAt: timestamp('receipt_at', { withTimezone: true }),
+  confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+  ipHash: text('ip_hash'),
+  ...timestamps,
+}, t => [
+  index('olympiad_reg_status_idx').on(t.status, t.createdAt),
+  index('olympiad_reg_site_idx').on(t.site, t.track, t.stage),
+  index('olympiad_reg_phone_created_idx').on(t.phone, t.createdAt),
+  index('olympiad_reg_ip_created_idx').on(t.ipHash, t.createdAt),
+]);
+
+/**
+ * Файлы чеков об оплате (хранятся в самой базе: попадают в ежедневный бэкап, на диске сервера ничего не настраивать).
+ * owner_kind: 'olympiad' → olympiad_registrations.id, 'registration' → registrations.id.
+ */
+export const receipts = pgTable('receipts', {
+  id: serial('id').primaryKey(),
+  ownerKind: text('owner_kind').notNull(),
+  ownerId: integer('owner_id').notNull(),
+  fileName: text('file_name').notNull(),
+  mime: text('mime').notNull(),
+  size: integer('size').notNull(),
+  data: bytea('data').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [index('receipts_owner_idx').on(t.ownerKind, t.ownerId)]);

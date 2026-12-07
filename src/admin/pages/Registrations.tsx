@@ -3,7 +3,7 @@
  * карточка регистрации (смена статуса, заметка, удаление), выгрузка в Excel.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Copy, Download, MessageCircle, Phone, RefreshCw, Save, Trash2 } from 'lucide-react';
+import { Copy, Download, FileText, MessageCircle, Phone, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { REGISTRATION_STATUSES, registrationUpdate, type ProgramDTO, type RegistrationDTO } from '@shared/schemas';
 import { api } from '../api';
 import { useAdminRoute } from '../router';
@@ -100,6 +100,24 @@ function RegistrationDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: Regis
         <dt>Источник</dt><dd>{src ?? <span className="muted">прямой заход</span>}{reg.lang && <span className="muted"> · {reg.lang}</span>}</dd>
       </dl>
       {reg.comment && <><p className="ops-section-label">Комментарий</p><p className="ops-message">{reg.comment}</p></>}
+      {reg.receipts.length > 0 && (
+        <>
+          <p className="ops-section-label">Чек об оплате</p>
+          <div className="oly-receipts">
+            {reg.receipts.map(r => {
+              const url = `/api/admin/receipts/${r.id}`;
+              return (
+                <figure key={r.id} className="oly-receipt">
+                  {r.mime.startsWith('image/')
+                    ? <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={`Чек: ${r.fileName}`} loading="lazy" /></a>
+                    : <a className="oly-pdf" href={url} target="_blank" rel="noreferrer"><FileText size={36} aria-hidden="true" />Открыть PDF</a>}
+                  <figcaption>{r.fileName} · {almatyExact(r.createdAt)} · <a href={`${url}?download=1`} download>скачать</a></figcaption>
+                </figure>
+              );
+            })}
+          </div>
+        </>
+      )}
       <p className="ops-section-label" id={`rs-${reg.id}`}>Статус</p>
       <div className="ops-status-row" role="group" aria-labelledby={`rs-${reg.id}`}>
         {REGISTRATION_STATUSES.map(s => (
@@ -159,6 +177,7 @@ export default function RegistrationsPage() {
     { key: 'createdAt', header: 'Дата', render: x => <time className="ops-date" dateTime={x.createdAt} title={`${almatyExact(x.createdAt)} (Алматы)`}>{almatyRelative(x.createdAt)}<small>{almatyExact(x.createdAt)}</small></time> },
     { key: 'phone', header: 'Телефон', render: x => <a className="ops-tel mono" href={telHref(x.phone)} onClick={e => e.stopPropagation()}>{x.phone}</a> },
     { key: 'amount', header: 'Сумма', hideOnMobile: true, render: x => money(x.amount) },
+    { key: 'receiptAt', header: 'Чек', hideOnMobile: true, render: x => (x.receipts.length ? <Badge tone="info">есть</Badge> : <span className="muted">—</span>) },
     { key: 'status', header: 'Статус', render: x => <RegPill status={x.status} /> },
   ];
   const programOptions = programs.map(p => ({ value: String(p.id), label: [p.name, p.subtitle].filter(Boolean).join(' — ') }));

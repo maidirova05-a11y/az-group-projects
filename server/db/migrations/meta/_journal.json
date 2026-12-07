@@ -99,6 +99,13 @@
       "when": 1796404120905,
       "tag": "0013_app_leads",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796684470630,
+      "tag": "0014_olympiad_receipts",
+      "breakpoints": true
     }
   ]
 }

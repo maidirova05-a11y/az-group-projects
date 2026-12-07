@@ -226,9 +226,96 @@ export interface RegistrationDTO {
   phone: string; email: string | null; comment: string; amount: number | null;
   lang: Lang | null; referrer: string | null; utm: LeadUtm | null;
   status: (typeof REGISTRATION_STATUSES)[number]; note: string; createdAt: string; updatedAt: string;
+  /** Когда участник загрузил последний чек об оплате; файлы — receipts. */
+  receiptAt: string | null; receipts: ReceiptDTO[];
 }
 /** Ответ POST /api/registrations: номер регистрации и что делать дальше (оплата, если она нужна). */
-export interface RegistrationCreated { ok: true; id: number; amount: number | null; paymentUrl: string | null }
+/**
+ * Ответ POST /api/registrations: номер регистрации и что делать дальше (оплата, если она нужна).
+ * receiptToken — секрет для загрузки чека об оплате (POST /api/registrations/:id/receipt), хранится только в браузере участника.
+ */
+export interface RegistrationCreated { ok: true; id: number; amount: number | null; paymentUrl: string | null; receiptToken?: string }
+
+// ---------- Чеки об оплате ----------
+/** Максимальный размер файла чека (nginx пропускает запросы до 1 МБ; фото сайт заранее сжимает). */
+export const RECEIPT_MAX_BYTES = 900 * 1024;
+/** Допустимые форматы чека (тип определяется по содержимому файла, а не по имени). */
+export const RECEIPT_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] as const;
+/** Сколько файлов можно загрузить к одной регистрации (повторная загрузка — если чек отклонили или ошиблись файлом). */
+export const RECEIPT_MAX_FILES = 5;
+export interface ReceiptDTO { id: number; fileName: string; mime: (typeof RECEIPT_MIMES)[number]; size: number; createdAt: string }
+
+// ---------- Регистрации на олимпиады с сайтов Atlantia и Fibonacci ----------
+/**
+ * Сайт олимпиады → направления. Анкета живёт на сайте олимпиады (assets/register.js), заявка и чек — здесь,
+ * в общей базе: всё проверяется в админке AZ Group («Олимпиады»).
+ */
+export const OLYMPIAD_SITES = ['atlantia', 'fibonacci'] as const;
+export const OLYMPIAD_TRACKS = { atlantia: ['subjects', 'robotics'], fibonacci: ['math'] } as const satisfies Record<(typeof OLYMPIAD_SITES)[number], readonly string[]>;
+export const OLYMPIAD_STAGES = ['republic', 'international'] as const;
+/** new — анкета заполнена, receipt — чек загружен и ждёт проверки, confirmed — оплата подтверждена, rejected — чек отклонён. */
+export const OLYMPIAD_STATUSES = ['new', 'receipt', 'confirmed', 'rejected', 'cancelled', 'spam'] as const;
+export type OlympiadSite = (typeof OLYMPIAD_SITES)[number];
+export type OlympiadTrack = (typeof OLYMPIAD_TRACKS)[OlympiadSite][number];
+export type OlympiadStage = (typeof OLYMPIAD_STAGES)[number];
+export type OlympiadStatus = (typeof OLYMPIAD_STATUSES)[number];
+export const OLYMPIAD_SITE_LABELS: Record<OlympiadSite, string> = { atlantia: 'Atlantia', fibonacci: 'Fibonacci' };
+export const OLYMPIAD_TRACK_LABELS: Record<OlympiadTrack, string> = { subjects: 'предметы', robotics: 'робототехника', math: 'математика' };
+export const OLYMPIAD_STAGE_LABELS: Record<OlympiadStage, string> = { republic: 'Республиканский этап', international: 'Международный этап' };
+
+/** Ответ анкеты: ключ поля, его подпись (как видел участник) и значение. Набор полей задаёт сайт олимпиады. */
+export const olympiadAnswer = z.object({
+  key: z.string().trim().regex(/^[a-z][a-z0-9_]{0,39}$/, 'Некорректный ключ поля'),
+  label: required(200, 'Подпись поля'),
+  value: text(1000, 'Ответ'),
+});
+export type OlympiadAnswer = z.infer<typeof olympiadAnswer>;
+
+export const olympiadInput = z.object({
+  site: z.enum(OLYMPIAD_SITES, 'Неизвестный сайт'),
+  track: z.string().max(20),
+  stage: z.enum(OLYMPIAD_STAGES, 'Выберите этап'),
+  participantName: required(160, 'ФИО участника'),
+  phone: z.string().trim().regex(PHONE_RE, 'Проверьте номер телефона'),
+  email: z.string().trim().max(200).refine(s => s === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s), 'Некорректный e-mail').optional(),
+  answers: z.array(olympiadAnswer).max(40, 'Слишком много полей').default([]),
+  /** Какую оферту принял участник (например, atlantia-republic-2026); текст — на сайте олимпиады. */
+  offer: required(100, 'Оферта'),
+  /** Принятие оферты и согласие на обработку персональных данных — без него кнопка «Завершить» не работает. */
+  consent: z.boolean().refine(v => v === true, 'Нужно принять условия оферты'),
+  lang: z.string().max(5).optional(),
+  referrer: z.string().max(2000).optional(),
+  utm: leadUtm.optional(),
+  website: z.string().max(500).optional(),
+}).superRefine((v, ctx) => {
+  const tracks: readonly string[] = OLYMPIAD_TRACKS[v.site];
+  if (!tracks.includes(v.track)) ctx.addIssue({ code: 'custom', path: ['track'], message: 'Неизвестное направление' });
+  const keys = new Set<string>();
+  v.answers.forEach((a, i) => {
+    if (keys.has(a.key)) ctx.addIssue({ code: 'custom', path: ['answers', i, 'key'], message: 'Поле повторяется' });
+    keys.add(a.key);
+  });
+});
+export type OlympiadInput = z.infer<typeof olympiadInput>;
+/** Ответ POST /api/olympiad/registrations. token — секрет для загрузки чека и проверки статуса (хранится в браузере). */
+export interface OlympiadCreated { ok: true; id: number; token: string }
+/** Ответ POST /api/olympiad/registrations/:id/status (и после загрузки чека). */
+export interface OlympiadPublicStatus { id: number; site: OlympiadSite; track: OlympiadTrack; stage: OlympiadStage; status: OlympiadStatus; receipts: number; rejectReason: string }
+
+export const olympiadUpdate = z.object({
+  status: z.enum(OLYMPIAD_STATUSES).optional(),
+  note: text(2000, 'Заметка').optional(),
+  /** Причина отклонения чека — её увидит участник на сайте олимпиады. */
+  rejectReason: text(500, 'Причина').optional(),
+});
+export interface OlympiadRegistrationDTO {
+  id: number; site: OlympiadSite; track: OlympiadTrack; stage: OlympiadStage;
+  participantName: string; phone: string; email: string | null; answers: OlympiadAnswer[];
+  offer: string; offerAcceptedAt: string; lang: Lang | null; referrer: string | null; utm: LeadUtm | null;
+  status: OlympiadStatus; rejectReason: string; note: string;
+  receiptAt: string | null; confirmedAt: string | null; receipts: ReceiptDTO[];
+  createdAt: string; updatedAt: string;
+}
 
 // ---------- Админы и вход ----------
 export const loginInput = z.object({ email: z.email('Введите e-mail'), password: z.string().min(1, 'Введите пароль').max(200) });

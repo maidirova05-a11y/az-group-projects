@@ -10,7 +10,8 @@ import { db, schema } from '../../db/client.js';
 import { ApiFail, body, idParam, notFound } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
 import { requireOwner } from '../../auth/middleware.js';
-import { REGISTRATION_STATUSES, registrationUpdate, type RegistrationDTO } from '../../../shared/schemas.js';
+import { REGISTRATION_STATUSES, registrationUpdate, type ReceiptDTO, type RegistrationDTO } from '../../../shared/schemas.js';
+import { receiptsFor } from '../../lib/receipts.js';
 import { LANGS, type Lang } from '../../../shared/i18n.js';
 import { csvCell, leadSource } from './leads.js';
 
@@ -21,12 +22,14 @@ const { ipHash: _ip, ...cols } = {
   id: t.id, programId: t.programId, eventId: t.eventId, programName: t.programName, eventLabel: t.eventLabel, place: t.place,
   eventDate: t.eventDate, participantName: t.participantName, grade: t.grade, school: t.school, city: t.city, subjects: t.subjects,
   contactName: t.contactName, phone: t.phone, email: t.email, comment: t.comment, amount: t.amount, lang: t.lang,
-  referrer: t.referrer, utm: t.utm, status: t.status, note: t.note, createdAt: t.createdAt, updatedAt: t.updatedAt, ipHash: t.ipHash,
+  referrer: t.referrer, utm: t.utm, status: t.status, note: t.note, receiptAt: t.receiptAt, createdAt: t.createdAt, updatedAt: t.updatedAt, ipHash: t.ipHash,
 };
-type Row = Omit<typeof t.$inferSelect, 'ipHash'>;
+type Row = Omit<typeof t.$inferSelect, 'ipHash' | 'receiptTokenHash'>;
 
-const toDTO = (x: Row): RegistrationDTO => ({
+const toDTO = (x: Row, receipts: ReceiptDTO[] = []): RegistrationDTO => ({
   ...x,
+  receiptAt: x.receiptAt?.toISOString() ?? null,
+  receipts,
   grade: x.grade as RegistrationDTO['grade'],
   lang: (LANGS as readonly string[]).includes(x.lang ?? '') ? (x.lang as Lang) : null,
   utm: x.utm ?? null,
@@ -67,7 +70,8 @@ r.get('/', async c => {
     db().select(cols).from(t).where(where).orderBy(desc(t.createdAt), desc(t.id)).limit(limit).offset((page - 1) * limit),
     db().select({ total: count() }).from(t).where(where),
   ]);
-  return c.json({ items: items.map(toDTO), total });
+  const map = await receiptsFor('registration', items.map(x => x.id));
+  return c.json({ items: items.map(x => toDTO(x, map.get(x.id))), total });
 });
 
 const almaty = new Intl.DateTimeFormat('sv-SE', {
@@ -81,13 +85,13 @@ r.get('/export.csv', requireOwner, async c => {
   const where = filters(c.req.query('status'), c.req.query('program'), c.req.query('q'));
   const rows = await db().select(cols).from(t).where(where).orderBy(desc(t.createdAt), desc(t.id));
   const header = ['id', 'дата', 'программа', 'дата/этап', 'место', 'участник', 'класс', 'школа', 'город', 'предметы',
-    'контактное лицо', 'телефон', 'e-mail', 'стоимость', 'комментарий', 'язык', 'источник', 'статус', 'заметка'];
+    'контактное лицо', 'телефон', 'e-mail', 'стоимость', 'комментарий', 'язык', 'источник', 'статус', 'чек загружен', 'заметка'];
   const lines = [header.join(';')];
   for (const x of rows) {
     lines.push([
       x.id, almaty.format(x.createdAt), x.programName, x.eventLabel, x.place, x.participantName, gradeRu(x.grade), x.school, x.city,
       x.subjects, x.contactName, x.phone, x.email, x.amount, x.comment, x.lang, leadSource({ utm: x.utm ?? null, referrer: x.referrer }),
-      STATUS_RU[x.status] ?? x.status, x.note,
+      STATUS_RU[x.status] ?? x.status, x.receiptAt ? almaty.format(x.receiptAt) : '', x.note,
     ].map(csvCell).join(';'));
   }
   return c.body('﻿' + lines.join('\r\n') + '\r\n', 200, {
@@ -103,12 +107,17 @@ r.patch('/:id', async c => {
   const [row] = await db().update(t).set({ ...patch, updatedAt: new Date() }).where(eq(t.id, id)).returning(cols);
   if (!row) throw notFound('Регистрация');
   await audit(c, 'update', 'registration', id, patch);
-  return c.json(toDTO(row));
+  const map = await receiptsFor('registration', [id]);
+  return c.json(toDTO(row, map.get(id)));
 });
 
 r.delete('/:id', async c => {
   const id = idParam(c);
-  const [row] = await db().delete(t).where(eq(t.id, id)).returning({ id: t.id });
+  const row = await db().transaction(async tx => {
+    const [x] = await tx.delete(t).where(eq(t.id, id)).returning({ id: t.id });
+    if (x) await tx.delete(schema.receipts).where(and(eq(schema.receipts.ownerKind, 'registration'), eq(schema.receipts.ownerId, id)));
+    return x;
+  });
   if (!row) throw notFound('Регистрация');
   await audit(c, 'delete', 'registration', id);
   return c.json({ ok: true });

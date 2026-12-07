@@ -4,14 +4,18 @@
  * ссылка на оплату — из программы (Kaspi Pay): после регистрации сайт показывает кнопку «Оплатить».
  * Защита: ловушка website, не больше 20 регистраций с одного IP за 10 минут (школа может записать класс),
  * повтор той же регистрации за 10 минут не создаёт дубль (отвечаем тем же номером).
+ *
+ * POST /api/registrations/:id/receipt (multipart: token, file) — чек об оплате; token выдаётся в ответе регистрации
+ * (receiptToken), в базе хранится только его хэш. Чек виден в админке в карточке регистрации.
  */
 import { Hono } from 'hono';
 import { and, count, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { AppEnv } from '../types.js';
 import { db, schema } from '../db/client.js';
-import { ApiFail, assertJson, body } from '../lib/http.js';
+import { ApiFail, assertJson, body, idParam } from '../lib/http.js';
 import { clientIp, hashIp } from '../lib/ratelimit.js';
 import { registrationInput, type RegistrationCreated } from '../../shared/schemas.js';
+import { hashToken, newToken, readReceiptUpload, storeReceipt, tokenMatches } from '../lib/receipts.js';
 import { cleanReferrer, cleanUtm, line, multiline, parseLeadLang } from './leads.js';
 
 export const REG_LIMIT = 20;
@@ -27,7 +31,7 @@ r.post('/', async c => {
   assertJson(c);
   const raw: unknown = await c.req.json().catch(() => null);
   if (raw && typeof raw === 'object' && 'website' in raw && typeof raw.website === 'string' && raw.website.trim() !== '') {
-    return c.json({ ok: true, id: 0, amount: null, paymentUrl: null } satisfies RegistrationCreated, 201);
+    return c.json({ ok: true, id: 0, amount: null, paymentUrl: null, receiptToken: newToken() } satisfies RegistrationCreated, 201);
   }
   const input = await body(c, registrationInput);
 
@@ -71,6 +75,7 @@ r.post('/', async c => {
   if (Object.keys(fields).length) throw new ApiFail(422, 'validation', 'Проверьте поля формы', fields);
 
   const ipHash = hashIp(clientIp(c));
+  const receiptToken = newToken();
   const result = await db().transaction(async tx => {
     // Замок по IP (лимит) и по телефону (дубли с разных адресов) — порядок всегда IP → телефон.
     await tx.execute(sql`select pg_advisory_xact_lock(2, hashtext(${ipHash}))`);
@@ -87,15 +92,30 @@ r.post('/', async c => {
       reg.eventId == null ? isNull(schema.registrations.eventId) : eq(schema.registrations.eventId, reg.eventId),
       gt(schema.registrations.createdAt, sql`now() - make_interval(mins => ${DEDUPE_MINUTES})`),
     )).limit(1);
-    if (dup) return dup.id;
-    const [row] = await tx.insert(schema.registrations).values({ ...reg, ipHash }).returning({ id: schema.registrations.id });
+    if (dup) {
+      await tx.update(schema.registrations).set({ receiptTokenHash: hashToken(receiptToken) }).where(eq(schema.registrations.id, dup.id));
+      return dup.id;
+    }
+    const [row] = await tx.insert(schema.registrations).values({ ...reg, ipHash, receiptTokenHash: hashToken(receiptToken) }).returning({ id: schema.registrations.id });
     return row.id;
   });
   if (result == null) throw new ApiFail(429, 'rate_limited', 'Слишком много регистраций, попробуйте позже', undefined, WINDOW_MINUTES * 60);
 
   // Оплата нужна, если мероприятие платное или цена не указана, а у программы есть ссылка на оплату.
   const paymentUrl = program.paymentUrl && reg.amount !== 0 ? program.paymentUrl : null;
-  return c.json({ ok: true, id: result, amount: reg.amount, paymentUrl } satisfies RegistrationCreated, 201);
+  return c.json({ ok: true, id: result, amount: reg.amount, paymentUrl, receiptToken } satisfies RegistrationCreated, 201);
+});
+
+r.post('/:id/receipt', async c => {
+  const id = idParam(c);
+  const file = await readReceiptUpload(c);
+  const [row] = await db().select({ id: schema.registrations.id, hash: schema.registrations.receiptTokenHash, status: schema.registrations.status })
+    .from(schema.registrations).where(eq(schema.registrations.id, id)).limit(1);
+  if (!row || !tokenMatches(row.hash, file.token)) throw new ApiFail(403, 'bad_token', 'Ссылка для загрузки чека недействительна');
+  if (row.status === 'cancelled' || row.status === 'spam') throw new ApiFail(409, 'closed', 'Регистрация отменена — свяжитесь с менеджером');
+  const receipts = await storeReceipt('registration', id, file);
+  await db().update(schema.registrations).set({ receiptAt: new Date(), updatedAt: new Date() }).where(eq(schema.registrations.id, id));
+  return c.json({ ok: true, receipts });
 });
 
 export default r;
