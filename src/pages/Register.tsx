@@ -153,7 +153,7 @@ export default function Register({ query }: { query: URLSearchParams }) {
                 <UserPlus size={17} aria-hidden="true" />{T.another}
               </button>
             </div>
-            {pay && res.id > 0 && res.receiptToken && <ReceiptUpload id={res.id} token={res.receiptToken} />}
+            {pay && res.id > 0 && res.receiptToken && <ReceiptUpload id={res.id} token={res.receiptToken} url={res.receiptUrl} />}
           </div>
         </Panel>
       </>

@@ -1,5 +1,5 @@
 /**
- * Загрузка чека об оплате после регистрации (POST /api/registrations/:id/receipt, multipart: token, file).
+ * Загрузка чека об оплате после регистрации (POST url или /api/registrations/:id/receipt, multipart: token, file).
  * Фото больше лимита сжимается в браузере (JPEG, до 1600 px по длинной стороне): nginx пропускает запросы до 1 МБ.
  */
 import { useId, useState, type FormEvent } from 'react';
@@ -26,7 +26,7 @@ export async function shrinkImage(file: File, max = RECEIPT_MAX_BYTES): Promise<
   return file;
 }
 
-export default function ReceiptUpload({ id, token }: { id: number; token: string }) {
+export default function ReceiptUpload({ id, token, url }: { id: number; token: string; url?: string }) {
   const { t } = useI18n();
   const T = t.register.receipt;
   const uid = useId();
@@ -44,7 +44,7 @@ export default function ReceiptUpload({ id, token }: { id: number; token: string
       const form = new FormData();
       form.set('token', token);
       form.set('file', ready, ready.name);
-      const res = await fetch(`/api/registrations/${id}/receipt`, { method: 'POST', body: form, headers: { Accept: 'application/json' } });
+      const res = await fetch(url ?? `/api/registrations/${id}/receipt`, { method: 'POST', body: form, headers: { Accept: 'application/json' } });
       if (res.ok) { setState({ kind: 'done' }); setFile(null); return; }
       setState({ kind: 'error', message: res.status === 413 ? T.size : res.status === 422 ? T.type : T.failed });
     } catch {

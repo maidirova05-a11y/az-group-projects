@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { and, eq, gt, isNotNull } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { app } from '../server/app';
 import { asEditor, asOwner, Client, db, expectJson, freshIp, schema, uniq } from './helpers';
 
@@ -48,7 +48,7 @@ describe('POST /api/olympiad/registrations', () => {
   });
 
   it('validates consent, track of the site, phone and duplicate answer keys', async () => {
-    const bad = await expectJson(await post(valid({ consent: false, track: 'robotics', site: 'fibonacci', phone: '12' })), 422);
+    const bad = await expectJson(await post(valid({ consent: false, track: 'math', site: 'atlantia', phone: '12' })), 422);
     expect(Object.keys(bad.error.fields)).toEqual(expect.arrayContaining(['consent', 'track', 'phone']));
     const dupKeys = await expectJson(await post(valid({ answers: [{ key: 'a', label: 'A', value: '1' }, { key: 'a', label: 'A', value: '2' }] })), 422);
     expect(dupKeys.error.fields['answers.1.key']).toBeTruthy();
@@ -136,17 +136,17 @@ describe('receipt upload and admin check', () => {
 
 describe('receipt for site registrations (/register)', () => {
   it('registration returns receiptToken; receipt is stored and shown in admin', async () => {
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Almaty' }).format(new Date());
-    const [program] = await db().select().from(schema.programs).where(eq(schema.programs.slug, 'fibonacci-math'));
-    const [event] = await db().select().from(schema.events)
-      .where(and(eq(schema.events.programId, program.id), gt(schema.events.startDate, today), isNotNull(schema.events.price))).limit(1);
+    await db().insert(schema.programs).values({
+      slug: 'test-paid-camp', name: 'Тестовый лагерь', category: 'science', paymentUrl: 'https://kaspi.kz/pay/TestCamp',
+    }).onConflictDoNothing();
+    const [program] = await db().select().from(schema.programs).where(eq(schema.programs.slug, 'test-paid-camp'));
     const reg = await expectJson(await new Client().post('/registrations', {
-      programId: program.id, eventId: event.id, participantName: uniq('Участник'), grade: '7', city: 'Астана',
+      programId: program.id, eventId: null, participantName: uniq('Участник'), grade: '7', city: 'Астана',
       phone: '+7 701 555 44 33', consent: true,
     }, { csrf: false }), 201);
     expect(reg.receiptToken).toBeTruthy();
     expect((await upload(reg.id, 'wrong-token-wrong-token', PNG, 'a.png', `/api/registrations/${reg.id}/receipt`)).status).toBe(403);
-    expect(await expectJson(await upload(reg.id, reg.receiptToken, PNG, 'a.png', `/api/registrations/${reg.id}/receipt`), 200)).toMatchObject({ ok: true, receipts: 1 });
+    expect(await expectJson(await upload(reg.id, reg.receiptToken, PNG, 'a.png', reg.receiptUrl), 200)).toMatchObject({ ok: true, receipts: 1 });
     const owner = await asOwner();
     const list = await expectJson(await owner.get('/admin/registrations?limit=200&status=new'), 200);
     const item = list.items.find((x: { id: number }) => x.id === reg.id);

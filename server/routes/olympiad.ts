@@ -65,9 +65,22 @@ r.post('/registrations', async c => {
   if (!reg.participantName) throw new ApiFail(422, 'validation', 'Проверьте поля формы', { participantName: 'ФИО участника: обязательно' });
 
   const token = newToken();
-  const tokenHash = hashToken(token);
-  const ipHash = hashIp(clientIp(c));
-  const id = await db().transaction(async tx => {
+  const id = await saveOlympiadRegistration(reg, hashToken(token), hashIp(clientIp(c)));
+  if (id == null) throw new ApiFail(429, 'rate_limited', 'Слишком много регистраций, попробуйте позже', undefined, WINDOW_MINUTES * 60);
+  return c.json({ ok: true, id, token } satisfies OlympiadCreated, 201);
+});
+
+type NewOlympiadRegistration = Omit<typeof t.$inferInsert, 'tokenHash' | 'ipHash'>;
+const answerValue = (answers: readonly { key: string; value: string }[] | undefined, key: string) => answers?.find(a => a.key === key)?.value ?? null;
+
+/**
+ * Сохраняет анкету (с сайта олимпиады или с формы azgroup.kz/register) с лимитом по IP и защитой от дублей:
+ * та же анкета (телефон, ФИО, олимпиада, направление, этап и поле event, если есть) за 10 минут не создаёт новую запись,
+ * а получает новый токен. Возвращает номер анкеты или null, если превышен лимит.
+ */
+export async function saveOlympiadRegistration(reg: NewOlympiadRegistration, tokenHash: string, ipHash: string): Promise<number | null> {
+  const event = answerValue(reg.answers, 'event');
+  return db().transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock(4, hashtext(${ipHash}))`);
     const [{ n }] = await tx.select({ n: count() }).from(t)
       .where(and(eq(t.ipHash, ipHash), gt(t.createdAt, sql`now() - make_interval(mins => ${WINDOW_MINUTES})`)));
@@ -77,6 +90,7 @@ r.post('/registrations', async c => {
       eq(t.phone, reg.phone), eq(t.participantName, reg.participantName),
       eq(t.site, reg.site), eq(t.track, reg.track), eq(t.stage, reg.stage),
       gt(t.createdAt, sql`now() - make_interval(mins => ${DEDUPE_MINUTES})`),
+      sql`(select a->>'value' from jsonb_array_elements(${t.answers}) a where a->>'key' = 'event' limit 1) is not distinct from ${event}`,
     )).limit(1);
     if (dup) {
       // Повторная отправка (двойной клик, обновили страницу): тот же номер, новый токен — старый перестаёт действовать.
@@ -86,9 +100,7 @@ r.post('/registrations', async c => {
     const [row] = await tx.insert(t).values({ ...reg, tokenHash, ipHash }).returning({ id: t.id });
     return row.id;
   });
-  if (id == null) throw new ApiFail(429, 'rate_limited', 'Слишком много регистраций, попробуйте позже', undefined, WINDOW_MINUTES * 60);
-  return c.json({ ok: true, id, token } satisfies OlympiadCreated, 201);
-});
+}
 
 type Row = typeof t.$inferSelect;
 async function ownRow(id: number, token: unknown): Promise<Row> {

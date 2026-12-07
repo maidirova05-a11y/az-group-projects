@@ -7,6 +7,11 @@
  *
  * POST /api/registrations/:id/receipt (multipart: token, file) — чек об оплате; token выдаётся в ответе регистрации
  * (receiptToken), в базе хранится только его хэш. Чек виден в админке в карточке регистрации.
+ *
+ * Регистрации на олимпиады Atlantia и Fibonacci (программы из OLYMPIAD_PROGRAMS) сохраняются не здесь, а в разделе
+ * «Олимпиады: анкеты и чеки» (olympiad_registrations) — вместе с анкетами с сайтов олимпиад. Этап определяется
+ * по месту мероприятия: Казахстан — республиканский, другие страны — международный. Чек к такой регистрации
+ * загружается через /api/olympiad/registrations/:id/receipt (ответ содержит receiptUrl).
  */
 import { Hono } from 'hono';
 import { and, count, eq, gt, isNull, sql } from 'drizzle-orm';
@@ -14,8 +19,9 @@ import type { AppEnv } from '../types.js';
 import { db, schema } from '../db/client.js';
 import { ApiFail, assertJson, body, idParam } from '../lib/http.js';
 import { clientIp, hashIp } from '../lib/ratelimit.js';
-import { registrationInput, type RegistrationCreated } from '../../shared/schemas.js';
+import { AZGROUP_REGISTER_OFFER, registrationInput, type OlympiadSite, type OlympiadStage, type OlympiadTrack, type RegistrationCreated } from '../../shared/schemas.js';
 import { hashToken, newToken, readReceiptUpload, storeReceipt, tokenMatches } from '../lib/receipts.js';
+import { saveOlympiadRegistration } from './olympiad.js';
 import { cleanReferrer, cleanUtm, line, multiline, parseLeadLang } from './leads.js';
 
 export const REG_LIMIT = 20;
@@ -24,6 +30,21 @@ const DEDUPE_MINUTES = 10;
 
 /** Сегодня по Астане (YYYY-MM-DD) — с этой даты событие считается прошедшим. */
 const todayAlmaty = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Almaty', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+
+/** Программы календаря, которые являются олимпиадами Atlantia/Fibonacci (slug → олимпиада и направление). */
+export const OLYMPIAD_PROGRAMS: Readonly<Record<string, { site: OlympiadSite; track: OlympiadTrack }>> = {
+  'atlantia-science': { site: 'atlantia', track: 'subjects' },
+  'atlantia-stem': { site: 'atlantia', track: 'robotics' },
+  'fibonacci-math': { site: 'fibonacci', track: 'math' },
+  'fibonacci-robot': { site: 'fibonacci', track: 'robotics' },
+};
+
+/** Места проведения в Казахстане (и онлайн) — республиканский этап; любое другое место — международный. */
+const KZ_PLACE = /казахстан|қазақстан|kazakhstan|астан|astana|алмат|almaty|шымкент|shymkent|караганд|қарағанд|актоб|ақтөбе|атырау|актау|ақтау|павлодар|семей|усть-каменогорск|өскемен|костанай|қостанай|кызылорд|қызылорд|тараз|туркестан|түркістан|уральск|орал|петропавловск|петропавл|кокшетау|көкшетау|талдыкорган|талдықорған|жезказган|жезқазған|экибастуз|онлайн|online/i;
+export const stageForPlace = (place: string): OlympiadStage => (!place.trim() || KZ_PLACE.test(place) ? 'republic' : 'international');
+
+const gradeText = (g: string) => (g === 'teacher' ? 'Педагог' : g === 'other' ? 'Другое' : `${g} класс`);
+const money = (n: number | null) => (n == null ? '' : `${n.toLocaleString('ru-RU').replace(/\u00a0/g, ' ')} ₸`);
 
 const r = new Hono<AppEnv>();
 
@@ -76,6 +97,43 @@ r.post('/', async c => {
 
   const ipHash = hashIp(clientIp(c));
   const receiptToken = newToken();
+  // Оплата нужна, если мероприятие платное или цена не указана, а у программы есть ссылка на оплату.
+  const paymentUrl = program.paymentUrl && reg.amount !== 0 ? program.paymentUrl : null;
+
+  const olympiad = OLYMPIAD_PROGRAMS[program.slug];
+  if (olympiad) {
+    const answer = (key: string, label: string, value: string) => ({ key, label, value });
+    const stage = stageForPlace(reg.place);
+    const id = await saveOlympiadRegistration({
+      site: olympiad.site,
+      track: olympiad.track,
+      stage,
+      participantName: reg.participantName,
+      phone: reg.phone,
+      email: reg.email,
+      answers: [
+        answer('event', 'Мероприятие', [reg.programName, [reg.eventLabel, reg.place].filter(Boolean).join(', ')].filter(Boolean).join(' — ')),
+        answer('amount', 'Стоимость', money(reg.amount)),
+        answer('grade', 'Класс', gradeText(reg.grade)),
+        answer('school', 'Школа', reg.school),
+        answer('city', 'Город', reg.city),
+        answer('subjects', 'Предметы', reg.subjects),
+        answer('contact_name', 'Контактное лицо', reg.contactName),
+        answer('comment', 'Комментарий', reg.comment),
+        answer('source', 'Источник', 'Регистрация на сайте azgroup.kz'),
+      ].filter(a => a.value),
+      offer: AZGROUP_REGISTER_OFFER,
+      lang: reg.lang,
+      referrer: reg.referrer,
+      utm: reg.utm,
+    }, hashToken(receiptToken), ipHash);
+    if (id == null) throw new ApiFail(429, 'rate_limited', 'Слишком много регистраций, попробуйте позже', undefined, WINDOW_MINUTES * 60);
+    return c.json({
+      // Международный этап оплачивается партнёру в Европе, а не по ссылке Kaspi: реквизиты сообщит менеджер.
+      ok: true, id, amount: reg.amount, paymentUrl: stage === 'international' ? null : paymentUrl, receiptToken, receiptUrl: `/api/olympiad/registrations/${id}/receipt`,
+    } satisfies RegistrationCreated, 201);
+  }
+
   const result = await db().transaction(async tx => {
     // Замок по IP (лимит) и по телефону (дубли с разных адресов) — порядок всегда IP → телефон.
     await tx.execute(sql`select pg_advisory_xact_lock(2, hashtext(${ipHash}))`);
@@ -101,9 +159,7 @@ r.post('/', async c => {
   });
   if (result == null) throw new ApiFail(429, 'rate_limited', 'Слишком много регистраций, попробуйте позже', undefined, WINDOW_MINUTES * 60);
 
-  // Оплата нужна, если мероприятие платное или цена не указана, а у программы есть ссылка на оплату.
-  const paymentUrl = program.paymentUrl && reg.amount !== 0 ? program.paymentUrl : null;
-  return c.json({ ok: true, id: result, amount: reg.amount, paymentUrl, receiptToken } satisfies RegistrationCreated, 201);
+  return c.json({ ok: true, id: result, amount: reg.amount, paymentUrl, receiptToken, receiptUrl: `/api/registrations/${result}/receipt` } satisfies RegistrationCreated, 201);
 });
 
 r.post('/:id/receipt', async c => {

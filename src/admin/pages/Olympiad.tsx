@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CircleCheck, Copy, Download, FileText, MessageCircle, Phone, RefreshCw, Save, Trash2, XCircle } from 'lucide-react';
 import {
-  OLYMPIAD_SITE_LABELS, OLYMPIAD_STAGE_LABELS, OLYMPIAD_STATUSES, OLYMPIAD_TRACK_LABELS, olympiadUpdate,
+  AZGROUP_REGISTER_OFFER, OLYMPIAD_SITE_LABELS, OLYMPIAD_STAGE_LABELS, OLYMPIAD_STATUSES, OLYMPIAD_TRACK_LABELS, olympiadUpdate,
   type OlympiadRegistrationDTO, type OlympiadStatus, type ReceiptDTO,
 } from '@shared/schemas';
 import { api } from '../api';
@@ -37,6 +37,7 @@ const PROJECTS = [
   { value: 'atlantia:subjects', label: 'Atlantia — предметы' },
   { value: 'atlantia:robotics', label: 'Atlantia — робототехника' },
   { value: 'fibonacci:math', label: 'Fibonacci — математика' },
+  { value: 'fibonacci:robotics', label: 'Fibonacci — робототехника' },
 ];
 const STAGES = [
   { value: 'republic', label: OLYMPIAD_STAGE_LABELS.republic },
@@ -160,7 +161,9 @@ function OlympiadDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: OlympiadR
         <dt>Телефон</dt><dd>{tel ? <a href={tel} className="mono">{reg.phone}</a> : reg.phone}</dd>
         <dt>E-mail</dt><dd>{reg.email ? <a href={`mailto:${reg.email}`}>{reg.email}</a> : '—'}</dd>
         {reg.answers.filter(a => a.value).map(a => <FragmentRow key={a.key} label={a.label} value={a.value} />)}
-        <dt>Оферта</dt><dd>принята {almatyExact(reg.offerAcceptedAt)} <span className="muted">({reg.offer})</span></dd>
+        <dt>Оферта</dt>{reg.offer === AZGROUP_REGISTER_OFFER
+          ? <dd>не показывалась — регистрация на azgroup.kz/register, согласие на обработку данных {almatyExact(reg.offerAcceptedAt)}</dd>
+          : <dd>принята {almatyExact(reg.offerAcceptedAt)} <span className="muted">({reg.offer})</span></dd>}
         <dt>Получена</dt><dd>{almatyExact(reg.createdAt)} <span className="muted">(Алматы)</span></dd>
         {reg.confirmedAt && <><dt>Оплата подтверждена</dt><dd>{almatyExact(reg.confirmedAt)}</dd></>}
         <dt>Источник</dt><dd>{src ?? <span className="muted">прямой заход</span>}{reg.lang && <span className="muted"> · {reg.lang}</span>}</dd>
