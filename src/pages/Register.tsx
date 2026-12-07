@@ -14,6 +14,7 @@ import { eventStatus, toISODate } from '../content/calendar';
 import { safeHref, safeHrefOrNull } from '../content/safe-url';
 import { visitSource } from '../content/visit';
 import { useI18n } from '../i18n';
+import ReceiptUpload from '../components/ReceiptUpload';
 import { localizeHref } from '../router';
 
 type Field = 'programId' | 'eventId' | 'participantName' | 'grade' | 'school' | 'city' | 'subjects' | 'contactName' | 'phone' | 'email' | 'comment';
@@ -152,6 +153,7 @@ export default function Register({ query }: { query: URLSearchParams }) {
                 <UserPlus size={17} aria-hidden="true" />{T.another}
               </button>
             </div>
+            {pay && res.id > 0 && res.receiptToken && <ReceiptUpload id={res.id} token={res.receiptToken} />}
           </div>
         </Panel>
       </>

@@ -10,9 +10,12 @@ import { THEME_TEXT } from '../content/theme';
 
 function NavBadge({ item }: { item: AdminNavItem }) {
   const { stats } = useAdminStats();
-  const n = item.section === 'leads' ? stats?.counts.leadsNew ?? 0 : item.section === 'registrations' ? stats?.counts.registrationsNew ?? 0 : 0;
+  const c = stats?.counts;
+  const n = item.section === 'leads' ? c?.leadsNew ?? 0 : item.section === 'registrations' ? c?.registrationsNew ?? 0
+    : item.section === 'olympiad' ? c?.olympiadReceipts ?? 0 : 0;
   if (!n) return null;
-  return <span className="nav-badge"><span aria-hidden="true">{n > 99 ? '99+' : n}</span><span className="sr-only">, новых: {n}</span></span>;
+  const what = item.section === 'olympiad' ? 'чеков на проверке' : 'новых';
+  return <span className="nav-badge"><span aria-hidden="true">{n > 99 ? '99+' : n}</span><span className="sr-only">, {what}: {n}</span></span>;
 }
 
 function useVisibleNav() {
@@ -87,7 +90,7 @@ function Sidebar({ section }: { section: AdminSection }) {
   );
 }
 
-const TABS: AdminSection[] = ['dashboard', 'programs', 'registrations', 'leads'];
+const TABS: AdminSection[] = ['dashboard', 'olympiad', 'registrations', 'leads'];
 
 function MobileTabs({ section }: { section: AdminSection }) {
   const [more, setMore] = useState(false);

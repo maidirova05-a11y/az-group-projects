@@ -27,6 +27,10 @@ import adminAdmins from './routes/admin/admins.js';
 import adminStats from './routes/admin/stats.js';
 import certificates from './routes/certificates.js';
 import adminCertificates from './routes/admin/certificates.js';
+import olympiad from './routes/olympiad.js';
+import adminOlympiad from './routes/admin/olympiad.js';
+import adminReceipts from './routes/admin/receipts.js';
+import { RECEIPT_MAX_BYTES } from '../shared/schemas.js';
 
 export const app = new Hono<AppEnv>().basePath('/api');
 
@@ -51,7 +55,11 @@ const requestLog = createMiddleware<AppEnv>(async (c, next) => {
 
 app.use('*', requestLog);
 app.use('*', secureHeaders());
-app.use('*', bodyLimit({ maxSize: MAX_BODY_BYTES, onError: () => { throw new ApiFail(413, 'payload_too_large', 'Слишком большой запрос'); } }));
+/** Загрузка чека об оплате (multipart с файлом) — единственные запросы больше MAX_BODY_BYTES. */
+export const RECEIPT_UPLOAD_PATH = /^\/api\/(olympiad\/)?registrations\/\d+\/receipt$/;
+const jsonLimit = bodyLimit({ maxSize: MAX_BODY_BYTES, onError: () => { throw new ApiFail(413, 'payload_too_large', 'Слишком большой запрос'); } });
+const uploadLimit = bodyLimit({ maxSize: RECEIPT_MAX_BYTES + 16 * 1024, onError: () => { throw new ApiFail(413, 'file_too_large', 'Файл больше 900 КБ — сделайте снимок экрана чека или сохраните PDF'); } });
+app.use('*', (c, next) => (RECEIPT_UPLOAD_PATH.test(c.req.path) ? uploadLimit(c, next) : jsonLimit(c, next)));
 // До requireAdmin и маршрутов: заголовок ставится и на ответы-ошибки.
 app.use('/admin/*', noStore);
 app.use('/auth/*', noStore);
@@ -76,7 +84,8 @@ app.get('/health/ready', async c => {
 // Публичная часть
 app.route('/public', publicRoutes); // GET /api/public/content
 app.route('/leads', leads);         // POST /api/leads
-app.route('/registrations', registrations); // POST /api/registrations
+app.route('/registrations', registrations); // POST /api/registrations, POST /api/registrations/:id/receipt
+app.route('/olympiad', olympiad);   // анкеты и чеки с сайтов Atlantia и Fibonacci (CORS)
 app.route('/certificates', certificates); // GET /api/certificates/check?code=
 app.route('/legacy', legacy);       // GET /api/legacy/news/:id — 301 со старых адресов az-group.kz
 app.route('/', sitemap);            // GET /api/sitemap.xml (на Vercel — /sitemap.xml)
@@ -90,5 +99,7 @@ app.route('/admin/registrations', adminRegistrations);
 app.route('/admin/admins', adminAdmins);
 app.route('/admin/stats', adminStats);
 app.route('/admin/certificates', adminCertificates);
+app.route('/admin/olympiad', adminOlympiad);
+app.route('/admin/receipts', adminReceipts);
 
 export default app;
