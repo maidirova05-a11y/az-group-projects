@@ -30,7 +30,7 @@ const r = new Hono<AppEnv>();
 const cols = {
   id: t.id, site: t.site, track: t.track, stage: t.stage, participantName: t.participantName, phone: t.phone, email: t.email,
   answers: t.answers, offer: t.offer, offerAcceptedAt: t.offerAcceptedAt, lang: t.lang, referrer: t.referrer, utm: t.utm,
-  status: t.status, rejectReason: t.rejectReason, note: t.note, receiptAt: t.receiptAt, confirmedAt: t.confirmedAt,
+  status: t.status, rejectReason: t.rejectReason, note: t.note, olympiadDate: t.olympiadDate, receiptAt: t.receiptAt, confirmedAt: t.confirmedAt,
   createdAt: t.createdAt, updatedAt: t.updatedAt,
 };
 type Row = Omit<typeof t.$inferSelect, 'ipHash' | 'tokenHash'>;
@@ -111,7 +111,7 @@ r.get('/registrations/export.csv', requireOwner, async c => {
   // Колонки анкеты — объединение всех ключей в выгрузке, в порядке появления.
   const keys = new Map<string, string>();
   for (const x of rows) for (const a of x.answers) if (!keys.has(a.key)) keys.set(a.key, a.label);
-  const header = ['id', 'дата', 'олимпиада', 'направление', 'этап', 'участник', 'телефон', 'e-mail', ...keys.values(),
+  const header = ['id', 'дата', 'олимпиада', 'направление', 'этап', 'дата олимпиады', 'участник', 'телефон', 'e-mail', ...keys.values(),
     'оферта', 'язык', 'источник', 'статус', 'чек загружен', 'оплата подтверждена', 'заметка'];
   const lines = [header.map(csvCell).join(';')];
   for (const x of rows) {
@@ -119,7 +119,7 @@ r.get('/registrations/export.csv', requireOwner, async c => {
     lines.push([
       x.id, almaty.format(x.createdAt), OLYMPIAD_SITE_LABELS[x.site as OlympiadSite] ?? x.site,
       OLYMPIAD_TRACK_LABELS[x.track as OlympiadTrack] ?? x.track, OLYMPIAD_STAGE_LABELS[x.stage as OlympiadStage] ?? x.stage,
-      x.participantName, x.phone, x.email, ...[...keys.keys()].map(k => byKey.get(k) ?? ''),
+      x.olympiadDate, x.participantName, x.phone, x.email, ...[...keys.keys()].map(k => byKey.get(k) ?? ''),
       x.offer, x.lang, leadSource({ utm: x.utm ?? null, referrer: x.referrer }), OLYMPIAD_STATUS_RU[x.status as OlympiadStatus] ?? x.status,
       x.receiptAt ? almaty.format(x.receiptAt) : '', x.confirmedAt ? almaty.format(x.confirmedAt) : '', x.note,
     ].map(csvCell).join(';'));
