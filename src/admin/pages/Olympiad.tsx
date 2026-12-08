@@ -3,7 +3,7 @@
  * Вкладка по умолчанию — «Чеки на проверке»: открыть карточку, посмотреть чек, нажать «Оплата подтверждена»
  * или «Отклонить чек» (причину увидит участник на сайте олимпиады и сможет загрузить чек заново).
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { CircleCheck, Copy, Download, FileText, MessageCircle, Phone, RefreshCw, Save, Trash2, XCircle } from 'lucide-react';
 import {
   AZGROUP_REGISTER_OFFER, OLYMPIAD_SITE_LABELS, OLYMPIAD_STAGE_LABELS, OLYMPIAD_STATUSES, OLYMPIAD_TRACK_LABELS, olympiadUpdate,
@@ -13,7 +13,7 @@ import { api } from '../api';
 import { useAdminRoute } from '../router';
 import { useAuth } from '../auth';
 import {
-  Badge, Button, DataTable, Drawer, Field, IconButton, Input, PageHeader, Pagination, Panel, SearchInput, Segmented, Select, Textarea, Toolbar,
+  Badge, Button, DataTable, Drawer, Field, IconButton, Input, Modal, PageHeader, Pagination, Panel, SearchInput, Segmented, Select, Textarea, Toolbar,
   useAdminStats, useConfirm, useToast, type Column, type Tone,
 } from '../ui';
 import { almatyExact, almatyRelative, copyText, telHref, whatsappHref } from './ops/format';
@@ -86,6 +86,7 @@ function OlympiadDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: OlympiadR
   const [date, setDate] = useState(reg.olympiadDate);
   const [reason, setReason] = useState(reg.rejectReason);
   const [rejecting, setRejecting] = useState(false);
+  const [showReceipts, setShowReceipts] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
 
   const patch = async (b: { status?: OlympiadStatus; note?: string; rejectReason?: string; olympiadDate?: string }, ok: string, key: string) => {
@@ -120,90 +121,91 @@ function OlympiadDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: OlympiadR
         </>
       )}
     >
-      <p className="ops-section-label">Чек об оплате</p>
-      {reg.receipts.length ? (
-        <div className="oly-receipts">{reg.receipts.map(r => <Receipt key={r.id} r={r} />)}</div>
-      ) : <p className="ops-message empty">Чек ещё не загружен. Участник может загрузить его на сайте олимпиады после оплаты.</p>}
-      {reg.status === 'rejected' && reg.rejectReason && <p className="ops-message">Причина отклонения: {reg.rejectReason}</p>}
+      <div className="oly-drawer">
+        <div className="oly-actions">
+          {reg.receipts.length > 0
+            ? <Button size="sm" variant="outline" icon={FileText} onClick={() => setShowReceipts(true)}>{reg.receipts.length > 1 ? `Открыть чеки (${reg.receipts.length})` : 'Открыть чек'}</Button>
+            : <span className="oly-no-receipt">Чек не загружен</span>}
+          {reg.status !== 'confirmed' && (
+            <Button size="sm" icon={CircleCheck} loading={busy === 'confirm'} disabled={!!busy}
+              onClick={() => void patch({ status: 'confirmed' }, 'Оплата подтверждена', 'confirm')}>Оплата подтверждена</Button>
+          )}
+          {reg.status !== 'rejected' && reg.receipts.length > 0 && !rejecting && (
+            <Button size="sm" variant="outline" icon={XCircle} disabled={!!busy} onClick={() => setRejecting(true)}>Отклонить чек</Button>
+          )}
+          <span className="oly-actions-gap" />
+          {tel && <a className="btn btn-ghost btn-sm" href={tel} title="Позвонить" aria-label="Позвонить"><Phone size={16} aria-hidden="true" /></a>}
+          <a className="btn btn-ghost btn-sm" href={whatsappHref(reg.phone)} target="_blank" rel="noreferrer" title="WhatsApp" aria-label="WhatsApp"><MessageCircle size={16} aria-hidden="true" className="ops-wa" /></a>
+          <Button size="sm" variant="ghost" icon={Copy} title="Копировать номер" aria-label="Копировать номер" onClick={async () => { if (await copyText(reg.phone)) toast.success('Номер скопирован'); }} />
+        </div>
+        {reg.status === 'rejected' && reg.rejectReason && <p className="ops-message">Причина отклонения: {reg.rejectReason}</p>}
+        {rejecting && (
+          <>
+            <Field label="Причина отклонения" hint="Её увидит участник на сайте олимпиады и сможет загрузить другой чек.">
+              <Textarea rows={2} value={reason} maxLength={500} onChange={e => setReason(e.target.value)} placeholder="Например: на фото не видна сумма платежа" />
+            </Field>
+            <div className="ops-note-actions">
+              <Button size="sm" variant="ghost" onClick={() => setRejecting(false)}>Отмена</Button>
+              <Button size="sm" variant="danger" icon={XCircle} loading={busy === 'reject'} disabled={!reason.trim()}
+                onClick={() => void patch({ status: 'rejected', rejectReason: reason.trim() }, 'Чек отклонён', 'reject')}>Отклонить</Button>
+            </div>
+          </>
+        )}
 
-      <div className="ops-contact-actions">
-        {reg.status !== 'confirmed' && (
-          <Button icon={CircleCheck} loading={busy === 'confirm'} disabled={!!busy}
-            onClick={() => void patch({ status: 'confirmed' }, 'Оплата подтверждена', 'confirm')}>Оплата подтверждена</Button>
-        )}
-        {reg.status !== 'rejected' && reg.receipts.length > 0 && !rejecting && (
-          <Button variant="outline" icon={XCircle} disabled={!!busy} onClick={() => setRejecting(true)}>Отклонить чек</Button>
-        )}
-      </div>
-      {rejecting && (
-        <>
-          <Field label="Причина отклонения" hint="Её увидит участник на сайте олимпиады и сможет загрузить другой чек.">
-            <Textarea rows={2} value={reason} maxLength={500} onChange={e => setReason(e.target.value)} placeholder="Например: на фото не видна сумма платежа" />
+        <p className="ops-section-label">Анкета</p>
+        <dl className="oly-meta">
+          <MetaItem label="Олимпиада" value={projectLabel(reg)} />
+          <MetaItem label="Этап" value={OLYMPIAD_STAGE_LABELS[reg.stage]} />
+          <MetaItem label="Дата олимпиады" value={reg.olympiadDate || <span className="muted">не указана</span>} />
+          <MetaItem label="Участник" value={reg.participantName} />
+          <MetaItem label="Телефон" value={tel ? <a href={tel} className="mono">{reg.phone}</a> : reg.phone} />
+          <MetaItem label="E-mail" value={reg.email ? <a href={`mailto:${reg.email}`}>{reg.email}</a> : '—'} />
+          {reg.answers.filter(a => a.value && a.key !== 'olympiad_date').map(a => <MetaItem key={a.key} label={a.label} value={a.value} wide={a.value.length > 60} />)}
+          <MetaItem label="Оферта" wide={reg.offer === AZGROUP_REGISTER_OFFER} value={reg.offer === AZGROUP_REGISTER_OFFER
+            ? <>не показывалась — регистрация на azgroup.kz/register, согласие на обработку данных {almatyExact(reg.offerAcceptedAt)}</>
+            : <>принята {almatyExact(reg.offerAcceptedAt)} <span className="muted">({reg.offer})</span></>} />
+          <MetaItem label="Получена" value={<>{almatyExact(reg.createdAt)} <span className="muted">(Алматы)</span></>} />
+          {reg.confirmedAt && <MetaItem label="Оплата подтверждена" value={almatyExact(reg.confirmedAt)} />}
+          <MetaItem label="Источник" value={<>{src ?? <span className="muted">прямой заход</span>}{reg.lang && <span className="muted"> · {reg.lang}</span>}</>} />
+        </dl>
+
+        <p className="ops-section-label" id={`os-${reg.id}`}>Статус</p>
+        <div className="ops-status-row" role="group" aria-labelledby={`os-${reg.id}`}>
+          {ORDER.map(s => (
+            <button key={s} type="button" className="ops-status-btn" aria-pressed={reg.status === s} disabled={!!busy}
+              onClick={() => {
+                if (s === reg.status) return;
+                if (s === 'rejected') { setRejecting(true); return; }
+                void patch({ status: s }, `Статус: ${OLY_STATUS_LABELS[s].toLowerCase()}`, s);
+              }}>
+              {OLY_STATUS_LABELS[s]}{busy === s && '…'}
+            </button>
+          ))}
+        </div>
+        <div className="oly-edit">
+          <Field label="Дата олимпиады">
+            <Input value={date} maxLength={200} onChange={e => setDate(e.target.value)} placeholder="14.02.2027, 10:00, Астана" />
           </Field>
-          <div className="ops-note-actions">
-            <Button size="sm" variant="ghost" onClick={() => setRejecting(false)}>Отмена</Button>
-            <Button size="sm" variant="danger" icon={XCircle} loading={busy === 'reject'} disabled={!reason.trim()}
-              onClick={() => void patch({ status: 'rejected', rejectReason: reason.trim() }, 'Чек отклонён', 'reject')}>Отклонить</Button>
-          </div>
-        </>
-      )}
-
-      <div className="ops-contact-actions">
-        {tel && <a className="btn btn-ghost" href={tel}><Phone size={18} aria-hidden="true" />Позвонить</a>}
-        <a className="btn btn-ghost" href={whatsappHref(reg.phone)} target="_blank" rel="noreferrer"><MessageCircle size={18} aria-hidden="true" className="ops-wa" />WhatsApp</a>
-        <Button variant="ghost" icon={Copy} onClick={async () => { if (await copyText(reg.phone)) toast.success('Номер скопирован'); }}>Копировать номер</Button>
+          <Button size="sm" variant="outline" icon={Save} disabled={date.trim() === reg.olympiadDate} loading={busy === 'date'} onClick={() => void patch({ olympiadDate: date.trim() }, 'Дата олимпиады сохранена', 'date')}>Сохранить</Button>
+          <Field label="Заметка менеджера">
+            <Textarea rows={1} value={note} maxLength={2000} onChange={e => setNote(e.target.value)} />
+          </Field>
+          <Button size="sm" variant="outline" icon={Save} disabled={note === reg.note} loading={busy === 'note'} onClick={() => void patch({ note }, 'Заметка сохранена', 'note')}>Сохранить</Button>
+        </div>
       </div>
 
-      <p className="ops-section-label">Анкета</p>
-      <dl className="ops-lead-meta">
-        <dt>Олимпиада</dt><dd>{projectLabel(reg)}</dd>
-        <dt>Этап</dt><dd>{OLYMPIAD_STAGE_LABELS[reg.stage]}</dd>
-        <dt>Дата олимпиады</dt><dd>{reg.olympiadDate || <span className="muted">не указана</span>}</dd>
-        <dt>Участник</dt><dd>{reg.participantName}</dd>
-        <dt>Телефон</dt><dd>{tel ? <a href={tel} className="mono">{reg.phone}</a> : reg.phone}</dd>
-        <dt>E-mail</dt><dd>{reg.email ? <a href={`mailto:${reg.email}`}>{reg.email}</a> : '—'}</dd>
-        {reg.answers.filter(a => a.value && a.key !== 'olympiad_date').map(a => <FragmentRow key={a.key} label={a.label} value={a.value} />)}
-        <dt>Оферта</dt>{reg.offer === AZGROUP_REGISTER_OFFER
-          ? <dd>не показывалась — регистрация на azgroup.kz/register, согласие на обработку данных {almatyExact(reg.offerAcceptedAt)}</dd>
-          : <dd>принята {almatyExact(reg.offerAcceptedAt)} <span className="muted">({reg.offer})</span></dd>}
-        <dt>Получена</dt><dd>{almatyExact(reg.createdAt)} <span className="muted">(Алматы)</span></dd>
-        {reg.confirmedAt && <><dt>Оплата подтверждена</dt><dd>{almatyExact(reg.confirmedAt)}</dd></>}
-        <dt>Источник</dt><dd>{src ?? <span className="muted">прямой заход</span>}{reg.lang && <span className="muted"> · {reg.lang}</span>}</dd>
-      </dl>
-
-      <p className="ops-section-label" id={`os-${reg.id}`}>Статус</p>
-      <div className="ops-status-row" role="group" aria-labelledby={`os-${reg.id}`}>
-        {ORDER.map(s => (
-          <button key={s} type="button" className="ops-status-btn" aria-pressed={reg.status === s} disabled={!!busy}
-            onClick={() => {
-              if (s === reg.status) return;
-              if (s === 'rejected') { setRejecting(true); return; }
-              void patch({ status: s }, `Статус: ${OLY_STATUS_LABELS[s].toLowerCase()}`, s);
-            }}>
-            {OLY_STATUS_LABELS[s]}{busy === s && '…'}
-          </button>
-        ))}
-      </div>
-      <Field label="Дата олимпиады" hint="Дата, время и место, например: 14.02.2027, 10:00, Астана. Если участник выбрал дату в анкете, она подставится сама.">
-        <Input value={date} maxLength={200} onChange={e => setDate(e.target.value)} placeholder="14.02.2027, 10:00, Астана" />
-      </Field>
-      <div className="ops-note-actions">
-        <span />
-        <Button size="sm" variant="outline" icon={Save} disabled={date.trim() === reg.olympiadDate} loading={busy === 'date'} onClick={() => void patch({ olympiadDate: date.trim() }, 'Дата олимпиады сохранена', 'date')}>Сохранить дату</Button>
-      </div>
-      <Field label="Заметка менеджера" hint="Видна только в админке.">
-        <Textarea rows={3} value={note} maxLength={2000} onChange={e => setNote(e.target.value)} />
-      </Field>
-      <div className="ops-note-actions">
-        <span />
-        <Button size="sm" variant="outline" icon={Save} disabled={note === reg.note} loading={busy === 'note'} onClick={() => void patch({ note }, 'Заметка сохранена', 'note')}>Сохранить заметку</Button>
-      </div>
+      <Modal open={showReceipts} onClose={() => setShowReceipts(false)} size="xl"
+        title={reg.receipts.length > 1 ? 'Чеки об оплате' : 'Чек об оплате'}
+        description={`${reg.participantName} · №${reg.id}`}
+        footer={<Button variant="ghost" onClick={() => setShowReceipts(false)}>Закрыть</Button>}>
+        <div className="oly-receipts oly-receipts-big">{reg.receipts.map(r => <Receipt key={r.id} r={r} />)}</div>
+      </Modal>
     </Drawer>
   );
 }
 
-function FragmentRow({ label, value }: { label: string; value: string }) {
-  return <><dt>{label}</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{value}</dd></>;
+function MetaItem({ label, value, wide }: { label: string; value: ReactNode; wide?: boolean }) {
+  return <div className={wide ? 'wide' : undefined}><dt>{label}</dt><dd>{value}</dd></div>;
 }
 
 export default function OlympiadPage() {
