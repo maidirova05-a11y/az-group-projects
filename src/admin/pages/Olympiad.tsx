@@ -13,7 +13,7 @@ import { api } from '../api';
 import { useAdminRoute } from '../router';
 import { useAuth } from '../auth';
 import {
-  Badge, Button, DataTable, Drawer, Field, IconButton, PageHeader, Pagination, Panel, SearchInput, Segmented, Select, Textarea, Toolbar,
+  Badge, Button, DataTable, Drawer, Field, IconButton, Input, PageHeader, Pagination, Panel, SearchInput, Segmented, Select, Textarea, Toolbar,
   useAdminStats, useConfirm, useToast, type Column, type Tone,
 } from '../ui';
 import { almatyExact, almatyRelative, copyText, telHref, whatsappHref } from './ops/format';
@@ -83,11 +83,12 @@ function OlympiadDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: OlympiadR
   const toast = useToast();
   const confirm = useConfirm();
   const [note, setNote] = useState(reg.note);
+  const [date, setDate] = useState(reg.olympiadDate);
   const [reason, setReason] = useState(reg.rejectReason);
   const [rejecting, setRejecting] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const patch = async (b: { status?: OlympiadStatus; note?: string; rejectReason?: string }, ok: string, key: string) => {
+  const patch = async (b: { status?: OlympiadStatus; note?: string; rejectReason?: string; olympiadDate?: string }, ok: string, key: string) => {
     const parsed = olympiadUpdate.safeParse(b);
     if (!parsed.success) { toast.error(parsed.error.issues[0]?.message ?? 'Проверьте данные'); return; }
     setBusy(key);
@@ -157,10 +158,11 @@ function OlympiadDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: OlympiadR
       <dl className="ops-lead-meta">
         <dt>Олимпиада</dt><dd>{projectLabel(reg)}</dd>
         <dt>Этап</dt><dd>{OLYMPIAD_STAGE_LABELS[reg.stage]}</dd>
+        <dt>Дата олимпиады</dt><dd>{reg.olympiadDate || <span className="muted">не указана</span>}</dd>
         <dt>Участник</dt><dd>{reg.participantName}</dd>
         <dt>Телефон</dt><dd>{tel ? <a href={tel} className="mono">{reg.phone}</a> : reg.phone}</dd>
         <dt>E-mail</dt><dd>{reg.email ? <a href={`mailto:${reg.email}`}>{reg.email}</a> : '—'}</dd>
-        {reg.answers.filter(a => a.value).map(a => <FragmentRow key={a.key} label={a.label} value={a.value} />)}
+        {reg.answers.filter(a => a.value && a.key !== 'olympiad_date').map(a => <FragmentRow key={a.key} label={a.label} value={a.value} />)}
         <dt>Оферта</dt>{reg.offer === AZGROUP_REGISTER_OFFER
           ? <dd>не показывалась — регистрация на azgroup.kz/register, согласие на обработку данных {almatyExact(reg.offerAcceptedAt)}</dd>
           : <dd>принята {almatyExact(reg.offerAcceptedAt)} <span className="muted">({reg.offer})</span></dd>}
@@ -181,6 +183,13 @@ function OlympiadDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: OlympiadR
             {OLY_STATUS_LABELS[s]}{busy === s && '…'}
           </button>
         ))}
+      </div>
+      <Field label="Дата олимпиады" hint="Дата, время и место, например: 14.02.2027, 10:00, Астана. Если участник выбрал дату в анкете, она подставится сама.">
+        <Input value={date} maxLength={200} onChange={e => setDate(e.target.value)} placeholder="14.02.2027, 10:00, Астана" />
+      </Field>
+      <div className="ops-note-actions">
+        <span />
+        <Button size="sm" variant="outline" icon={Save} disabled={date.trim() === reg.olympiadDate} loading={busy === 'date'} onClick={() => void patch({ olympiadDate: date.trim() }, 'Дата олимпиады сохранена', 'date')}>Сохранить дату</Button>
       </div>
       <Field label="Заметка менеджера" hint="Видна только в админке.">
         <Textarea rows={3} value={note} maxLength={2000} onChange={e => setNote(e.target.value)} />
@@ -231,7 +240,7 @@ export default function OlympiadPage() {
 
   const columns: Column<OlympiadRegistrationDTO>[] = [
     { key: 'participantName', header: 'Участник', primary: true, render: x => <span className="ops-name">{x.participantName}<small>{projectLabel(x)}</small></span> },
-    { key: 'stage', header: 'Этап', render: x => OLYMPIAD_STAGE_LABELS[x.stage] },
+    { key: 'stage', header: 'Этап', render: x => <span className="ops-name">{OLYMPIAD_STAGE_LABELS[x.stage]}{x.olympiadDate && <small>{x.olympiadDate}</small>}</span> },
     { key: 'createdAt', header: 'Дата', render: x => <time className="ops-date" dateTime={x.createdAt} title={`${almatyExact(x.createdAt)} (Алматы)`}>{almatyRelative(x.createdAt)}<small>{almatyExact(x.createdAt)}</small></time> },
     { key: 'phone', header: 'Телефон', hideOnMobile: true, render: x => <a className="ops-tel mono" href={telHref(x.phone)} onClick={e => e.stopPropagation()}>{x.phone}</a> },
     { key: 'receipts', header: 'Чек', render: x => (x.receipts.length ? <Badge tone="info">{x.receipts.length > 1 ? `${x.receipts.length} файла` : 'есть'}</Badge> : <span className="muted">нет</span>) },

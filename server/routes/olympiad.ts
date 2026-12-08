@@ -62,10 +62,11 @@ r.post('/registrations', async c => {
     referrer: cleanReferrer(input.referrer, c.req.header('host')),
     utm: cleanUtm(input.utm),
   };
+  const date = answerValue(reg.answers, 'olympiad_date');
   if (!reg.participantName) throw new ApiFail(422, 'validation', 'Проверьте поля формы', { participantName: 'ФИО участника: обязательно' });
 
   const token = newToken();
-  const id = await saveOlympiadRegistration(reg, hashToken(token), hashIp(clientIp(c)));
+  const id = await saveOlympiadRegistration(date ? { ...reg, olympiadDate: line(date).slice(0, 200) } : reg, hashToken(token), hashIp(clientIp(c)));
   if (id == null) throw new ApiFail(429, 'rate_limited', 'Слишком много регистраций, попробуйте позже', undefined, WINDOW_MINUTES * 60);
   return c.json({ ok: true, id, token } satisfies OlympiadCreated, 201);
 });
@@ -94,7 +95,7 @@ export async function saveOlympiadRegistration(reg: NewOlympiadRegistration, tok
     )).limit(1);
     if (dup) {
       // Повторная отправка (двойной клик, обновили страницу): тот же номер, новый токен — старый перестаёт действовать.
-      await tx.update(t).set({ tokenHash, answers: reg.answers, email: reg.email, updatedAt: new Date() }).where(eq(t.id, dup.id));
+      await tx.update(t).set({ tokenHash, answers: reg.answers, email: reg.email, ...(reg.olympiadDate ? { olympiadDate: reg.olympiadDate } : {}), updatedAt: new Date() }).where(eq(t.id, dup.id));
       return dup.id;
     }
     const [row] = await tx.insert(t).values({ ...reg, tokenHash, ipHash }).returning({ id: t.id });

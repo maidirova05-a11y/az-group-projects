@@ -1,0 +1,1 @@
+ALTER TABLE "olympiad_registrations" ADD COLUMN "olympiad_date" text DEFAULT '' NOT NULL;

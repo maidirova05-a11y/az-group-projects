@@ -281,6 +281,8 @@ export const olympiadRegistrations = pgTable('olympiad_registrations', {
   /** Причина отклонения чека — показывается участнику. */
   rejectReason: text('reject_reason').notNull().default(''),
   note: text('note').notNull().default(''),
+  /** Дата (и при необходимости время/место) олимпиады: из анкеты (поле olympiad_date) или вписывает менеджер. */
+  olympiadDate: text('olympiad_date').notNull().default(''),
   receiptAt: timestamp('receipt_at', { withTimezone: true }),
   confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
   ipHash: text('ip_hash'),

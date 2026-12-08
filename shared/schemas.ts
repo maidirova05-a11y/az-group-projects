@@ -311,6 +311,8 @@ export interface OlympiadPublicStatus { id: number; site: OlympiadSite; track: O
 export const olympiadUpdate = z.object({
   status: z.enum(OLYMPIAD_STATUSES).optional(),
   note: text(2000, 'Заметка').optional(),
+  /** Дата олимпиады (свободный текст: «14.02.2027, 10:00, Астана»). */
+  olympiadDate: text(200, 'Дата олимпиады').optional(),
   /** Причина отклонения чека — её увидит участник на сайте олимпиады. */
   rejectReason: text(500, 'Причина').optional(),
 });
@@ -318,7 +320,7 @@ export interface OlympiadRegistrationDTO {
   id: number; site: OlympiadSite; track: OlympiadTrack; stage: OlympiadStage;
   participantName: string; phone: string; email: string | null; answers: OlympiadAnswer[];
   offer: string; offerAcceptedAt: string; lang: Lang | null; referrer: string | null; utm: LeadUtm | null;
-  status: OlympiadStatus; rejectReason: string; note: string;
+  status: OlympiadStatus; rejectReason: string; note: string; olympiadDate: string;
   receiptAt: string | null; confirmedAt: string | null; receipts: ReceiptDTO[];
   createdAt: string; updatedAt: string;
 }
