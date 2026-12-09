@@ -278,19 +278,23 @@ export interface ReceiptDTO { id: number; fileName: string; mime: (typeof RECEIP
  * Сайт олимпиады → направления. Анкета живёт на сайте олимпиады (assets/register.js), заявка и чек — здесь,
  * в общей базе: всё проверяется в админке AZ Group («Олимпиады»).
  */
-export const OLYMPIAD_SITES = ['atlantia', 'fibonacci'] as const;
-export const OLYMPIAD_TRACKS = { atlantia: ['subjects', 'robotics'], fibonacci: ['math', 'robotics'] } as const satisfies Record<(typeof OLYMPIAD_SITES)[number], readonly string[]>;
+export const OLYMPIAD_SITES = ['atlantia', 'fibonacci', 'itecx'] as const;
+/** itecx — конгресс ITECX (itecx.kz): college — школьники, academic — студенты колледжей и вузов, педагоги, преподаватели. */
+export const OLYMPIAD_TRACKS = { atlantia: ['subjects', 'robotics'], fibonacci: ['math', 'robotics'], itecx: ['college', 'academic'] } as const satisfies Record<(typeof OLYMPIAD_SITES)[number], readonly string[]>;
 export const OLYMPIAD_STAGES = ['republic', 'international'] as const;
 /** Значение offer у анкет, пришедших с формы azgroup.kz/register: оферту сайта олимпиады участник не видел. */
 export const AZGROUP_REGISTER_OFFER = 'azgroup.kz/register';
 /** new — анкета заполнена, receipt — чек загружен и ждёт проверки, confirmed — оплата подтверждена, rejected — чек отклонён. */
 export const OLYMPIAD_STATUSES = ['new', 'receipt', 'confirmed', 'rejected', 'cancelled', 'spam'] as const;
 export type OlympiadSite = (typeof OLYMPIAD_SITES)[number];
+/** Сайты, у которых есть раздел «Результаты» (у ITECX его нет). */
+export const RESULTS_SITES = ['atlantia', 'fibonacci'] as const satisfies readonly OlympiadSite[];
+export type ResultsSite = (typeof RESULTS_SITES)[number];
 export type OlympiadTrack = (typeof OLYMPIAD_TRACKS)[OlympiadSite][number];
 export type OlympiadStage = (typeof OLYMPIAD_STAGES)[number];
 export type OlympiadStatus = (typeof OLYMPIAD_STATUSES)[number];
-export const OLYMPIAD_SITE_LABELS: Record<OlympiadSite, string> = { atlantia: 'Atlantia', fibonacci: 'Fibonacci' };
-export const OLYMPIAD_TRACK_LABELS: Record<OlympiadTrack, string> = { subjects: 'предметы', robotics: 'робототехника', math: 'математика' };
+export const OLYMPIAD_SITE_LABELS: Record<OlympiadSite, string> = { atlantia: 'Atlantia', fibonacci: 'Fibonacci', itecx: 'ITECX' };
+export const OLYMPIAD_TRACK_LABELS: Record<OlympiadTrack, string> = { subjects: 'предметы', robotics: 'робототехника', math: 'математика', college: 'college (школьники)', academic: 'academic (студенты и педагоги)' };
 export const OLYMPIAD_STAGE_LABELS: Record<OlympiadStage, string> = { republic: 'Республиканский этап', international: 'Международный этап' };
 
 /** Ответ анкеты: ключ поля, его подпись (как видел участник) и значение. Набор полей задаёт сайт олимпиады. */
@@ -439,7 +443,7 @@ export const adminInput = z.object({
   email: z.email('Некорректный e-mail'), name: required(120, 'Имя'), role: z.enum(ADMIN_ROLES).default('editor'),
   password: z.string().min(10, 'Пароль не короче 10 символов').max(200).optional(), active: z.boolean().default(true),
   /** Доступ редактора к разделу «Результаты олимпиад» по проектам (владельцу доступно всё). */
-  resultsSites: z.array(z.enum(['atlantia', 'fibonacci'])).max(2).optional(),
+  resultsSites: z.array(z.enum(RESULTS_SITES)).max(RESULTS_SITES.length).optional(),
 });
 export const passwordChange = z.object({ current: z.string().min(1), next: z.string().min(10, 'Пароль не короче 10 символов').max(200) });
 
@@ -475,7 +479,7 @@ export interface LeadDTO {
 export interface AdminDTO {
   id: number; email: string; name: string; role: (typeof ADMIN_ROLES)[number]; active: boolean; lastLoginAt: string | null;
   /** Результаты каких олимпиад доступны (у владельца — все). */
-  resultsSites: OlympiadSite[];
+  resultsSites: ResultsSite[];
 }
 
 /** Ответ GET /api/public/content?lang= — только опубликованное, отсортированное по sort, тексты на языке lang. */

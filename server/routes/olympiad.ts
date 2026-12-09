@@ -1,5 +1,6 @@
 /**
- * Регистрации на олимпиады с сайтов atlantia-olympiads.kz и fibonacci-olympiads.kz.
+ * Регистрации на олимпиады с сайтов atlantia-olympiads.kz и fibonacci-olympiads.kz и на конгресс ITECX (itecx.kz).
+ * Анкеты ITECX принимаются здесь же (тот же формат и CORS), но сохраняются в раздел «Регистрации» — см. routes/itecx.ts.
  * Анкета и оферта — на сайте олимпиады (assets/register.js), сюда приходят ответы; запросы кросс-доменные (CORS).
  *
  *  POST /api/olympiad/registrations              (olympiadInput, JSON) → 201 { ok, id, token }
@@ -34,13 +35,14 @@ import {
   type OlympiadTrack, type TeamCertificateDraft,
 } from '../../shared/schemas.js';
 import { cleanReferrer, cleanUtm, line, multiline, parseLeadLang } from './leads.js';
+import { saveItecxRegistration } from './itecx.js';
 
 export const OLYMPIAD_LIMIT = 20;
 const WINDOW_MINUTES = 10;
 const DEDUPE_MINUTES = 10;
 
 /** Сайты, с которых принимаются анкеты (+ localhost для разработки сайтов олимпиад). */
-const ORIGIN_RE = /^https:\/\/(www\.)?(atlantia-olympiads|fibonacci-olympiads)\.kz$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const ORIGIN_RE = /^https:\/\/(www\.)?(atlantia-olympiads|fibonacci-olympiads|itecx)\.kz$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 export const isOlympiadOrigin = (o: string) => ORIGIN_RE.test(o);
 
 const { olympiadRegistrations: t } = schema;
@@ -82,6 +84,12 @@ r.post('/registrations', async c => {
   if (!reg.participantName) throw new ApiFail(422, 'validation', 'Проверьте поля формы', { participantName: 'ФИО участника: обязательно' });
 
   const token = newToken();
+  if (reg.site === 'itecx') {
+    // ITECX — не олимпиада: анкета идёт в раздел «Регистрации» (routes/itecx.ts).
+    const itecxId = await saveItecxRegistration(reg, hashToken(token), hashIp(clientIp(c)));
+    if (itecxId == null) throw new ApiFail(429, 'rate_limited', 'Слишком много регистраций, попробуйте позже', undefined, WINDOW_MINUTES * 60);
+    return c.json({ ok: true, id: itecxId, token } satisfies OlympiadCreated, 201);
+  }
   const certs = needsCertificates(reg) ? { draft: input.draft, ids: input.certificates } : undefined;
   const id = await saveOlympiadRegistration(date ? { ...reg, olympiadDate: line(date).slice(0, 200) } : reg, hashToken(token), hashIp(clientIp(c)), certs);
   if (id == null) throw new ApiFail(429, 'rate_limited', 'Слишком много регистраций, попробуйте позже', undefined, WINDOW_MINUTES * 60);

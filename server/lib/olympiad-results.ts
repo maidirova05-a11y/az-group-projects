@@ -13,7 +13,7 @@
 import { createHash } from 'node:crypto';
 import { ApiFail } from './http.js';
 import { log } from './logger.js';
-import { OLYMPIAD_SITES, type OlympiadSite } from '../../shared/schemas.js';
+import { RESULTS_SITES, type OlympiadSite } from '../../shared/schemas.js';
 import { RESULT_SORTS, type ResultDTO, type ResultOlympiadDTO, type ResultsFacets, type ResultsPage, type ResultSort } from '../../shared/results.js';
 
 const CACHE_MS = 60_000;
@@ -208,4 +208,4 @@ export function queryResults(all: ResultDTO[], q: ResultsQuery, meta: { fetchedA
   };
 }
 
-export const isResultsSite = (v: string): v is OlympiadSite => (OLYMPIAD_SITES as readonly string[]).includes(v);
+export const isResultsSite = (v: string): v is OlympiadSite => (RESULTS_SITES as readonly string[]).includes(v);

@@ -29,6 +29,39 @@ async function upload(id: number, token: string, file: Buffer | null, name = 'ч
 }
 
 describe('POST /api/olympiad/registrations', () => {
+  it('ITECX forms from itecx.kz land in «Регистрации», not in «Олимпиады»', async () => {
+    const name = uniq('ITECX');
+    const answers = [
+      { key: 'participant', label: 'Участник', value: 'Школьник (ITECX college)' },
+      { key: 'grade', label: 'Класс', value: '10' },
+      { key: 'organization', label: 'Организация образования', value: 'Школа №1' },
+      { key: 'city', label: 'Город / населённый пункт', value: 'Алматы' },
+      { key: 'direction', label: 'Направление', value: 'Робототехника' },
+      { key: 'project_title', label: 'Тема проекта', value: 'Умная теплица' },
+      { key: 'supervisor', label: 'Научный руководитель', value: 'Сидорова А.А.' },
+      { key: 'consents', label: 'Согласия', value: 'Да' },
+    ];
+    const res = await post(valid({ site: 'itecx', track: 'college', offer: 'itecx-2026-2027', participantName: name, answers }), freshIp(), 'https://itecx.kz');
+    expect(res.headers.get('access-control-allow-origin')).toBe('https://itecx.kz');
+    const data = await expectJson(res, 201);
+    const [row] = await db().select().from(schema.registrations).where(eq(schema.registrations.id, data.id));
+    expect(row).toMatchObject({
+      participantName: name, grade: '10', school: 'Школа №1', city: 'Алматы', subjects: 'Робототехника', contactName: 'Сидорова А.А. (научный руководитель)',
+      eventLabel: 'ITECX college — школьники', status: 'new', amount: null, lang: 'kk',
+    });
+    expect(row.comment).toBe('Тема проекта: Умная теплица\nСогласия: Да');
+    const inOlympiad = await db().select().from(schema.olympiadRegistrations).where(eq(schema.olympiadRegistrations.participantName, name));
+    expect(inOlympiad).toHaveLength(0);
+
+    const teacher = valid({ site: 'itecx', track: 'academic', participantName: uniq('ITECX'), answers: [{ key: 'status', label: 'Статус', value: 'Педагог школы' }, { key: 'city', label: 'Город', value: 'Астана' }] });
+    const t = await expectJson(await post(teacher, freshIp(), 'https://itecx.kz'), 201);
+    const [trow] = await db().select().from(schema.registrations).where(eq(schema.registrations.id, t.id));
+    expect(trow).toMatchObject({ grade: 'teacher', eventLabel: 'ITECX academic — студенты и педагоги' });
+
+    const noCity = await expectJson(await post(valid({ site: 'itecx', track: 'college' }), freshIp(), 'https://itecx.kz'), 422);
+    expect(noCity.error.fields.city).toBeTruthy();
+  });
+
   it('stores the questionnaire, returns number + token, CORS only for olympiad sites', async () => {
     const body = valid();
     const res = await post(body);
@@ -47,6 +80,8 @@ describe('POST /api/olympiad/registrations', () => {
 
     const pre = await app.request('/api/olympiad/registrations', { method: 'OPTIONS', headers: { Origin: 'https://www.fibonacci-olympiads.kz', 'Access-Control-Request-Method': 'POST' } });
     expect(pre.headers.get('access-control-allow-origin')).toBe('https://www.fibonacci-olympiads.kz');
+    const itecx = await app.request('/api/olympiad/registrations', { method: 'OPTIONS', headers: { Origin: 'https://itecx.kz', 'Access-Control-Request-Method': 'POST' } });
+    expect(itecx.headers.get('access-control-allow-origin')).toBe('https://itecx.kz');
   });
 
   it('validates consent, track of the site, phone and duplicate answer keys', async () => {
@@ -57,6 +92,7 @@ describe('POST /api/olympiad/registrations', () => {
     // Робототехника Atlantia — только с сертификатами команды (см. отдельный блок ниже).
     expect((await expectJson(await post(valid({ site: 'atlantia', track: 'robotics', stage: 'international' })), 422)).error.code).toBe('certificates_required');
     await expectJson(await post(valid({ site: 'fibonacci', track: 'math' })), 201);
+    await expectJson(await post(valid({ site: 'itecx', track: 'math' })), 422);
   });
 
   it('same questionnaire twice in 10 minutes keeps one row and rotates the token', async () => {
