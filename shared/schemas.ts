@@ -254,8 +254,9 @@ export interface ReceiptDTO { id: number; fileName: string; mime: (typeof RECEIP
  * Сайт олимпиады → направления. Анкета живёт на сайте олимпиады (assets/register.js), заявка и чек — здесь,
  * в общей базе: всё проверяется в админке AZ Group («Олимпиады»).
  */
-export const OLYMPIAD_SITES = ['atlantia', 'fibonacci'] as const;
-export const OLYMPIAD_TRACKS = { atlantia: ['subjects', 'robotics'], fibonacci: ['math', 'robotics'] } as const satisfies Record<(typeof OLYMPIAD_SITES)[number], readonly string[]>;
+export const OLYMPIAD_SITES = ['atlantia', 'fibonacci', 'itecx'] as const;
+/** itecx — конгресс ITECX (itecx.kz): college — школьники, academic — студенты колледжей и вузов, педагоги, преподаватели. */
+export const OLYMPIAD_TRACKS = { atlantia: ['subjects', 'robotics'], fibonacci: ['math', 'robotics'], itecx: ['college', 'academic'] } as const satisfies Record<(typeof OLYMPIAD_SITES)[number], readonly string[]>;
 export const OLYMPIAD_STAGES = ['republic', 'international'] as const;
 /** Значение offer у анкет, пришедших с формы azgroup.kz/register: оферту сайта олимпиады участник не видел. */
 export const AZGROUP_REGISTER_OFFER = 'azgroup.kz/register';
@@ -265,8 +266,8 @@ export type OlympiadSite = (typeof OLYMPIAD_SITES)[number];
 export type OlympiadTrack = (typeof OLYMPIAD_TRACKS)[OlympiadSite][number];
 export type OlympiadStage = (typeof OLYMPIAD_STAGES)[number];
 export type OlympiadStatus = (typeof OLYMPIAD_STATUSES)[number];
-export const OLYMPIAD_SITE_LABELS: Record<OlympiadSite, string> = { atlantia: 'Atlantia', fibonacci: 'Fibonacci' };
-export const OLYMPIAD_TRACK_LABELS: Record<OlympiadTrack, string> = { subjects: 'предметы', robotics: 'робототехника', math: 'математика' };
+export const OLYMPIAD_SITE_LABELS: Record<OlympiadSite, string> = { atlantia: 'Atlantia', fibonacci: 'Fibonacci', itecx: 'ITECX' };
+export const OLYMPIAD_TRACK_LABELS: Record<OlympiadTrack, string> = { subjects: 'предметы', robotics: 'робототехника', math: 'математика', college: 'college (школьники)', academic: 'academic (студенты и педагоги)' };
 export const OLYMPIAD_STAGE_LABELS: Record<OlympiadStage, string> = { republic: 'Республиканский этап', international: 'Международный этап' };
 
 /** Ответ анкеты: ключ поля, его подпись (как видел участник) и значение. Набор полей задаёт сайт олимпиады. */

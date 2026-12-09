@@ -1,5 +1,5 @@
 /**
- * Регистрации на олимпиады с сайтов atlantia-olympiads.kz и fibonacci-olympiads.kz.
+ * Регистрации на олимпиады с сайтов atlantia-olympiads.kz и fibonacci-olympiads.kz и на конгресс ITECX (itecx.kz).
  * Анкета и оферта — на сайте олимпиады (assets/register.js), сюда приходят ответы; запросы кросс-доменные (CORS).
  *
  *  POST /api/olympiad/registrations              (olympiadInput, JSON) → 201 { ok, id, token }
@@ -28,7 +28,7 @@ const WINDOW_MINUTES = 10;
 const DEDUPE_MINUTES = 10;
 
 /** Сайты, с которых принимаются анкеты (+ localhost для разработки сайтов олимпиад). */
-const ORIGIN_RE = /^https:\/\/(www\.)?(atlantia-olympiads|fibonacci-olympiads)\.kz$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const ORIGIN_RE = /^https:\/\/(www\.)?(atlantia-olympiads|fibonacci-olympiads|itecx)\.kz$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 export const isOlympiadOrigin = (o: string) => ORIGIN_RE.test(o);
 
 const { olympiadRegistrations: t } = schema;
