@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Copy, Download, FileText, MessageCircle, Phone, RefreshCw, Save, Trash2 } from 'lucide-react';
-import { REGISTRATION_STATUSES, registrationUpdate, type ProgramDTO, type RegistrationDTO } from '@shared/schemas';
+import { isAbroadPlace, REGISTRATION_STATUSES, registrationUpdate, type ProgramDTO, type RegistrationDTO } from '@shared/schemas';
 import { api } from '../api';
 import { useAdminRoute } from '../router';
 import { useAuth } from '../auth';
@@ -12,7 +12,7 @@ import {
   Badge, Button, DataTable, Drawer, Field, IconButton, PageHeader, Pagination, Panel, SearchInput, Segmented, Select, Textarea, Toolbar,
   useAdminStats, useConfirm, useToast, type Column, type Tone,
 } from '../ui';
-import { almatyExact, almatyRelative, copyText, telHref, whatsappHref } from './ops/format';
+import { almatyExact, almatyRelative, consentText, copyText, telHref, whatsappHref } from './ops/format';
 import { leadSourceLabel } from './ops/LeadDrawer';
 import './ops/ops.css';
 
@@ -97,6 +97,7 @@ function RegistrationDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: Regis
         <dt>Телефон</dt><dd>{tel ? <a href={tel} className="mono">{reg.phone}</a> : reg.phone}</dd>
         <dt>E-mail</dt><dd>{reg.email ? <a href={`mailto:${reg.email}`}>{reg.email}</a> : '—'}</dd>
         <dt>Получена</dt><dd>{almatyExact(reg.createdAt)} <span className="muted">(Алматы)</span></dd>
+        <dt>Согласие на обработку ПД</dt><dd>{consentText(reg.consent, { abroad: isAbroadPlace(reg.place) })}</dd>
         <dt>Источник</dt><dd>{src ?? <span className="muted">прямой заход</span>}{reg.lang && <span className="muted"> · {reg.lang}</span>}</dd>
       </dl>
       {reg.comment && <><p className="ops-section-label">Комментарий</p><p className="ops-message">{reg.comment}</p></>}

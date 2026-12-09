@@ -6,6 +6,7 @@ import { PageTitle, Panel } from '../components/ui';
 import { useContent } from '../content/useContent';
 import { safeHref, safeHrefOrNull } from '../content/safe-url';
 import { useT } from '../i18n';
+import { localizeHref } from '../router';
 
 /**
  * Темы заявки. В заявку (и в админку) всегда уходит русское значение — менеджерам так проще;
@@ -30,6 +31,8 @@ function RequestForm() {
   const uid = useId();
   const [values, setValues] = useState<Record<Field, string>>({ name: '', phone: '', topic: TOPICS[0], message: '' });
   const [website, setWebsite] = useState(''); // ловушка для ботов: человек это поле не видит
+  const [pdConsent, setPdConsent] = useState(false);
+  const [consentErr, setConsentErr] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
 
@@ -68,17 +71,24 @@ function RequestForm() {
       focusFirst(invalid);
       return;
     }
+    if (!pdConsent) {
+      setConsentErr(true);
+      setStatus({ kind: 'error', message: t.checkFields });
+      document.getElementById(`${uid}-pd`)?.focus();
+      return;
+    }
     setStatus({ kind: 'sending' });
     setErrors({});
     try {
       const res = await fetch('/api/leads', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ ...values, page: window.location.pathname.slice(0, 200), website, ...visitSource() }),
+        body: JSON.stringify({ ...values, page: window.location.pathname.slice(0, 200), pdConsent, website, ...visitSource() }),
       });
       if (res.ok) {
         setStatus({ kind: 'sent' });
         setValues(v => ({ ...v, name: '', phone: '', message: '' }));
+        setPdConsent(false);
         return;
       }
       const data = (await res.json().catch(() => null)) as ApiError | null;
@@ -149,6 +159,15 @@ function RequestForm() {
         <label htmlFor={`${uid}-website`}>{t.honeypot}</label>
         <input id={`${uid}-website`} name="website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={e => setWebsite(e.target.value)} />
       </div>
+      <label className="reg-consent" htmlFor={`${uid}-pd`}>
+        <input
+          id={`${uid}-pd`} type="checkbox" checked={pdConsent}
+          onChange={e => { setPdConsent(e.target.checked); setConsentErr(false); }}
+          aria-invalid={consentErr || undefined} aria-describedby={consentErr ? `${uid}-pd-err` : undefined}
+        />
+        <span>{t.pdBefore}<a href={localizeHref('/consent')} target="_blank" rel="noreferrer">{t.pdLink}</a>{t.pdAfter}</span>
+      </label>
+      {consentErr && <small className="field-error" id={`${uid}-pd-err`}>{t.errors.pdConsent}</small>}
       <button type="submit" className="btn btn-primary" disabled={sending}>
         {sending ? <Loader2 size={17} className="spin" aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
         {sending ? t.sending : t.submit}

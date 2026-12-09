@@ -5,9 +5,9 @@
  * сразу показывается кнопка «Оплатить через Kaspi».
  * Предвыбор: /register?event=<id события> или /register?program=<slug программы>.
  */
-import { useId, useMemo, useState, type FormEvent } from 'react';
+import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { CircleCheck, CreditCard, Loader2, MessageCircle, Send, UserPlus } from 'lucide-react';
-import { GRADES, type ApiError, type EventDTO, type ProgramDTO, type RegistrationCreated } from '@shared/schemas';
+import { GRADES, isAbroadPlace, type ApiError, type EventDTO, type ProgramDTO, type RegistrationCreated } from '@shared/schemas';
 import { PageTitle, Panel } from '../components/ui';
 import { useContent, useContentStatus } from '../content/useContent';
 import { eventStatus, toISODate } from '../content/calendar';
@@ -17,6 +17,8 @@ import { useI18n } from '../i18n';
 import ReceiptUpload from '../components/ReceiptUpload';
 import { localizeHref } from '../router';
 
+/** Галочки: оферта, согласие на обработку ПД, согласие на трансграничную передачу (мероприятие за рубежом). */
+type Check = 'consent' | 'pdConsent' | 'crossBorder';
 type Field = 'programId' | 'eventId' | 'participantName' | 'grade' | 'school' | 'city' | 'subjects' | 'contactName' | 'phone' | 'email' | 'comment';
 type Values = Record<Field, string>;
 const PHONE_RE = /^[0-9\s()+-]{10,20}$/;
@@ -55,14 +57,18 @@ export default function Register({ query }: { query: URLSearchParams }) {
     setValues(v => ({ ...v, ...preset }));
   }
   const [consent, setConsent] = useState(false);
+  const [pdConsent, setPdConsent] = useState(false);
+  const [crossBorder, setCrossBorder] = useState(false);
   const [website, setWebsite] = useState('');
-  const [errors, setErrors] = useState<Partial<Record<Field | 'consent', string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<Field | Check, string>>>({});
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
 
   const program = open.find(p => String(p.id) === values.programId);
   const events: EventDTO[] = program ? openEvents(program, today) : [];
   const event = events.find(e => String(e.id) === values.eventId);
   const amount = event?.price ?? null;
+  // Мероприятие за рубежом: данные уйдут иностранному организатору — нужно отдельное согласие (ст. 16 Закона о ПД).
+  const abroad = !!event && isAbroadPlace(event.place);
 
   const set = (f: Field) => (e: { target: { value: string } }) => {
     const value = e.target.value;
@@ -71,7 +77,7 @@ export default function Register({ query }: { query: URLSearchParams }) {
   };
 
   const validate = () => {
-    const out: Partial<Record<Field | 'consent', string>> = {};
+    const out: Partial<Record<Field | Check, string>> = {};
     if (!program) out.programId = T.errors.programId;
     if (program && events.some(e => e.startDate) && !values.eventId) out.eventId = T.errors.eventId;
     if (!values.participantName.trim()) out.participantName = T.errors.participantName;
@@ -81,10 +87,12 @@ export default function Register({ query }: { query: URLSearchParams }) {
     if (!PHONE_RE.test(phone) || phone.replace(/\D/g, '').length < 10) out.phone = T.errors.phone;
     if (values.email.trim() && !EMAIL_RE.test(values.email.trim())) out.email = T.errors.email;
     if (!consent) out.consent = T.errors.consent;
+    if (!pdConsent) out.pdConsent = T.errors.pdConsent;
+    if (abroad && !crossBorder) out.crossBorder = T.errors.crossBorder;
     return out;
   };
-  const ORDER: (Field | 'consent')[] = ['programId', 'eventId', 'participantName', 'grade', 'school', 'city', 'subjects', 'contactName', 'phone', 'email', 'comment', 'consent'];
-  const focusFirst = (f: Partial<Record<Field | 'consent', string>>) => {
+  const ORDER: (Field | Check)[] = ['programId', 'eventId', 'participantName', 'grade', 'school', 'city', 'subjects', 'contactName', 'phone', 'email', 'comment', 'consent', 'pdConsent', 'crossBorder'];
+  const focusFirst = (f: Partial<Record<Field | Check, string>>) => {
     const first = ORDER.find(k => f[k]);
     if (first) document.getElementById(`${uid}-${first}`)?.focus();
   };
@@ -104,7 +112,7 @@ export default function Register({ query }: { query: URLSearchParams }) {
           programId: Number(values.programId), eventId: values.eventId ? Number(values.eventId) : null,
           participantName: values.participantName, grade: values.grade, school: values.school, city: values.city,
           subjects: values.subjects, contactName: values.contactName, phone: values.phone, email: values.email,
-          comment: values.comment, consent, website, ...visitSource(),
+          comment: values.comment, consent, pdConsent, crossBorder: abroad && crossBorder, website, ...visitSource(),
         }),
       });
       if (res.ok) {
@@ -119,7 +127,7 @@ export default function Register({ query }: { query: URLSearchParams }) {
       }
       const data = (await res.json().catch(() => null)) as ApiError | null;
       if (res.status === 422 && data?.error.fields) {
-        const fields: Partial<Record<Field | 'consent', string>> = {};
+        const fields: Partial<Record<Field | Check, string>> = {};
         for (const k of Object.keys(data.error.fields)) if ((ORDER as string[]).includes(k)) fields[k as Field] = T.errors[k] ?? T.checkFields;
         setErrors(fields); setStatus({ kind: 'error', message: T.checkFields }); focusFirst(fields);
         return;
@@ -167,7 +175,21 @@ export default function Register({ query }: { query: URLSearchParams }) {
     'aria-invalid': errors[f] ? true : undefined,
     'aria-describedby': errors[f] ? `${uid}-${f}-err` : undefined,
   });
-  const err = (f: Field | 'consent') => errors[f] && <small className="field-error" id={`${uid}-${f}-err`}>{errors[f]}</small>;
+  const err = (f: Field | Check) => errors[f] && <small className="field-error" id={`${uid}-${f}-err`}>{errors[f]}</small>;
+  // Обычная функция, а не компонент: иначе галочка пересоздавалась бы на каждом вводе и теряла фокус.
+  const check = (id: Check, checked: boolean, onChange: (v: boolean) => void, children: ReactNode) => (
+    <div key={id}>
+      <label className="reg-consent" htmlFor={`${uid}-${id}`}>
+        <input
+          id={`${uid}-${id}`} type="checkbox" checked={checked}
+          onChange={e => { onChange(e.target.checked); if (errors[id]) setErrors(({ [id]: _, ...rest }) => rest); }}
+          aria-invalid={errors[id] ? true : undefined} aria-describedby={errors[id] ? `${uid}-${id}-err` : undefined}
+        />
+        <span>{children}</span>
+      </label>
+      {err(id)}
+    </div>
+  );
   const label = (f: Field, text: string, optional = false) => (
     <label htmlFor={`${uid}-${f}`}><span>{text}{optional && <> <em className="optional">{T.optional}</em></>}</span></label>
   );
@@ -260,15 +282,11 @@ export default function Register({ query }: { query: URLSearchParams }) {
             </div>
           </fieldset>
 
-          <label className="reg-consent" htmlFor={`${uid}-consent`}>
-            <input
-              id={`${uid}-consent`} type="checkbox" checked={consent}
-              onChange={e => { setConsent(e.target.checked); if (errors.consent) setErrors(({ consent: _, ...rest }) => rest); }}
-              aria-invalid={errors.consent ? true : undefined} aria-describedby={errors.consent ? `${uid}-consent-err` : undefined}
-            />
-            <span>{T.consentBefore}<a href={localizeHref('/offer')} target="_blank" rel="noreferrer">{T.consentLink}</a>{T.consentMiddle}<a href={localizeHref('/privacy')} target="_blank" rel="noreferrer">{T.consentPrivacyLink}</a>{T.consentAfter}</span>
-          </label>
-          {err('consent')}
+          {check('consent', consent, setConsent, <>{T.consentBefore}<a href={localizeHref('/offer')} target="_blank" rel="noreferrer">{T.consentLink}</a>{T.consentMiddle}</>)}
+          {check('pdConsent', pdConsent, setPdConsent, <>
+            {T.pdBefore}<a href={localizeHref('/consent')} target="_blank" rel="noreferrer">{T.pdLink}</a>{T.pdMiddle}<a href={localizeHref('/privacy')} target="_blank" rel="noreferrer">{T.pdPrivacyLink}</a>{T.pdAfter}
+          </>)}
+          {abroad && check('crossBorder', crossBorder, setCrossBorder, T.crossBorder)}
 
           <div className="hp-field" aria-hidden="true">
             <label htmlFor={`${uid}-website`}>{t.contacts.form.honeypot}</label>

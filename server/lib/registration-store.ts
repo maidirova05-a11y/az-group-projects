@@ -35,7 +35,9 @@ export async function saveRegistration(reg: NewRegistration, receiptTokenHash: s
       gt(t.createdAt, sql`now() - make_interval(mins => ${DEDUPE_MINUTES})`),
     )).limit(1);
     if (dup) {
-      await tx.update(t).set({ receiptTokenHash }).where(eq(t.id, dup.id));
+      // Повторная отправка — последнее принятое согласие (версия, время, трансграничная передача) переписывает прежнее.
+      const consent = reg.consentVersion ? { consentVersion: reg.consentVersion, consentAt: reg.consentAt, crossBorderConsent: reg.crossBorderConsent } : {};
+      await tx.update(t).set({ receiptTokenHash, ...consent }).where(eq(t.id, dup.id));
       return dup.id;
     }
     const [row] = await tx.insert(t).values({ ...reg, ipHash, receiptTokenHash }).returning({ id: t.id });

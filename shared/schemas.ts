@@ -179,6 +179,22 @@ export const leadUtm = z.object({
 }).partial();
 export type LeadUtm = z.infer<typeof leadUtm>;
 
+// ---------- Согласие на обработку персональных данных ----------
+/**
+ * Редакция текста согласия (src/data/consent.ts, страница /consent). В базе у анкет и заявок хранится версия,
+ * которую принял человек, и время. Поменяли смысл текста — поменяйте версию.
+ * CONSENT_LEGACY — анкеты с сайтов олимпиад, отправленные старой формой (одна галочка «оферта + согласие»).
+ */
+export const PD_CONSENT_VERSION = '2026-12-09';
+export const CONSENT_LEGACY = 'offer-combined';
+const pdConsent = z.boolean('Нужно согласие на обработку персональных данных').refine(v => v === true, 'Нужно согласие на обработку персональных данных');
+/** Место мероприятия в Казахстане (или онлайн / не указано) — республиканский этап, иначе международный. */
+const KZ_PLACE = /казахстан|қазақстан|kazakhstan|астан|astana|алмат|almaty|шымкент|shymkent|караганд|қарағанд|актоб|ақтөбе|атырау|актау|ақтау|павлодар|семей|усть-каменогорск|өскемен|костанай|қостанай|кызылорд|қызылорд|тараз|туркестан|түркістан|уральск|орал|петропавловск|петропавл|кокшетау|көкшетау|талдыкорган|талдықорған|жезказган|жезқазған|экибастуз|онлайн|online/i;
+export const isAbroadPlace = (place: string) => !!place.trim() && !KZ_PLACE.test(place);
+const CROSS_BORDER_MSG = 'Для международного этапа нужно согласие на передачу данных организатору за рубежом';
+
+export interface ConsentDTO { version: string; at: string; crossBorder: boolean }
+
 export const leadInput = z.object({
   name: required(120, 'Имя'),
   phone: z.string().trim().regex(/^[\d\s()+-]{10,20}$/, 'Проверьте номер телефона'),
@@ -190,6 +206,8 @@ export const leadInput = z.object({
   /** document.referrer посетителя (сервер оставляет только хост и путь). */
   referrer: z.string().max(2000).optional(),
   utm: leadUtm.optional(),
+  /** Согласие на обработку персональных данных (текст — /consent). */
+  pdConsent,
   /** Ловушка для ботов: настоящие люди оставляют поле пустым. */
   website: z.string().max(500).optional(),
 });
@@ -210,8 +228,12 @@ export const registrationInput = z.object({
   phone: z.string().trim().regex(PHONE_RE, 'Проверьте номер телефона'),
   email: z.string().trim().max(200).refine(s => s === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s), 'Некорректный e-mail').optional(),
   comment: text(1000, 'Комментарий').default(''),
-  /** Согласие с публичной офертой и обработкой персональных данных. */
-  consent: z.boolean().refine(v => v === true, 'Нужно принять оферту и согласиться с политикой конфиденциальности'),
+  /** Принятие публичной оферты. */
+  consent: z.boolean().refine(v => v === true, 'Нужно принять условия публичной оферты'),
+  /** Согласие на обработку персональных данных (текст — /consent). */
+  pdConsent,
+  /** Согласие на трансграничную передачу — обязательно, если место мероприятия за пределами Казахстана (проверяет сервер). */
+  crossBorder: z.boolean().optional(),
   lang: z.string().max(5).optional(),
   referrer: z.string().max(2000).optional(),
   utm: leadUtm.optional(),
@@ -226,6 +248,8 @@ export interface RegistrationDTO {
   phone: string; email: string | null; comment: string; amount: number | null;
   lang: Lang | null; referrer: string | null; utm: LeadUtm | null;
   status: (typeof REGISTRATION_STATUSES)[number]; note: string; createdAt: string; updatedAt: string;
+  /** Согласие на обработку ПД: версия текста, когда дано, согласие на трансграничную передачу. */
+  consent: ConsentDTO | null;
   /** Когда участник загрузил последний чек об оплате; файлы — receipts. */
   receiptAt: string | null; receipts: ReceiptDTO[];
 }
@@ -263,6 +287,9 @@ export const AZGROUP_REGISTER_OFFER = 'azgroup.kz/register';
 /** new — анкета заполнена, receipt — чек загружен и ждёт проверки, confirmed — оплата подтверждена, rejected — чек отклонён. */
 export const OLYMPIAD_STATUSES = ['new', 'receipt', 'confirmed', 'rejected', 'cancelled', 'spam'] as const;
 export type OlympiadSite = (typeof OLYMPIAD_SITES)[number];
+/** Сайты, у которых есть раздел «Результаты» (у ITECX его нет). */
+export const RESULTS_SITES = ['atlantia', 'fibonacci'] as const satisfies readonly OlympiadSite[];
+export type ResultsSite = (typeof RESULTS_SITES)[number];
 export type OlympiadTrack = (typeof OLYMPIAD_TRACKS)[OlympiadSite][number];
 export type OlympiadStage = (typeof OLYMPIAD_STAGES)[number];
 export type OlympiadStatus = (typeof OLYMPIAD_STATUSES)[number];
@@ -288,13 +315,26 @@ export const olympiadInput = z.object({
   answers: z.array(olympiadAnswer).max(40, 'Слишком много полей').default([]),
   /** Какую оферту принял участник (например, atlantia-republic-2026); текст — на сайте олимпиады. */
   offer: required(100, 'Оферта'),
-  /** Принятие оферты и согласие на обработку персональных данных — без него кнопка «Завершить» не работает. */
+  /** Принятие оферты (в старой форме — одна галочка «оферта + согласие на обработку данных»). */
   consent: z.boolean().refine(v => v === true, 'Нужно принять условия оферты'),
+  /**
+   * Отдельное согласие на обработку персональных данных (новая форма). Старая форма его не присылает —
+   * тогда анкета сохраняется с версией согласия CONSENT_LEGACY.
+   */
+  pdConsent: z.boolean().optional(),
+  /** Согласие на трансграничную передачу — новая форма обязана прислать true для международного этапа. */
+  crossBorder: z.boolean().optional(),
   lang: z.string().max(5).optional(),
   referrer: z.string().max(2000).optional(),
   utm: leadUtm.optional(),
   website: z.string().max(500).optional(),
+  /** Секрет черновика, под которым браузер загрузил сертификаты команды (POST /api/olympiad/team-certificates). */
+  draft: z.string().regex(/^[\w-]{16,100}$/, 'Некорректный черновик').optional(),
+  /** Номера загруженных сертификатов команды (только для анкет из CERTIFICATE_FLOWS). */
+  certificates: z.array(z.number().int().positive()).max(5, 'Не больше 5 сертификатов').optional(),
 }).superRefine((v, ctx) => {
+  if (v.pdConsent === false) ctx.addIssue({ code: 'custom', path: ['pdConsent'], message: 'Нужно согласие на обработку персональных данных' });
+  if (v.pdConsent && v.stage === 'international' && v.crossBorder !== true) ctx.addIssue({ code: 'custom', path: ['crossBorder'], message: CROSS_BORDER_MSG });
   const tracks: readonly string[] = OLYMPIAD_TRACKS[v.site];
   if (!tracks.includes(v.track)) ctx.addIssue({ code: 'custom', path: ['track'], message: 'Неизвестное направление' });
   const keys = new Set<string>();
@@ -307,7 +347,75 @@ export type OlympiadInput = z.infer<typeof olympiadInput>;
 /** Ответ POST /api/olympiad/registrations. token — секрет для загрузки чека и проверки статуса (хранится в браузере). */
 export interface OlympiadCreated { ok: true; id: number; token: string }
 /** Ответ POST /api/olympiad/registrations/:id/status (и после загрузки чека). */
-export interface OlympiadPublicStatus { id: number; site: OlympiadSite; track: OlympiadTrack; stage: OlympiadStage; status: OlympiadStatus; receipts: number; rejectReason: string }
+export interface OlympiadPublicStatus {
+  id: number; site: OlympiadSite; track: OlympiadTrack; stage: OlympiadStage; status: OlympiadStatus; receipts: number; rejectReason: string;
+  /** Сертификаты команды (только у анкет, где они нужны): что решил администратор по каждому. */
+  certificates?: TeamCertificatePublic[];
+}
+
+// ---------- Сертификаты команд по робототехнике ----------
+/**
+ * Анкеты, к которым куратор обязан приложить сертификаты об участии в соревнованиях (1–5 файлов):
+ * сайт:направление. Анкеты с формы azgroup.kz/register (offer = AZGROUP_REGISTER_OFFER) сертификатов не просят.
+ */
+export const CERTIFICATE_FLOWS = ['atlantia:robotics'] as const;
+export const TEAM_CERT_MIN = 1;
+export const TEAM_CERT_MAX = 5;
+/** Сколько файлов всего (вместе с отклонёнными и заменёнными) может быть у одной анкеты. */
+export const TEAM_CERT_MAX_STORED = 12;
+/** Только фото или скан бумажного сертификата: JPG/PNG или PDF (тип — по содержимому файла). */
+export const TEAM_CERT_MIMES = ['image/jpeg', 'image/png', 'application/pdf'] as const;
+export const TEAM_CERT_MAX_BYTES = RECEIPT_MAX_BYTES;
+/** pending — ждёт проверки администратором, approved — принят, rejected — отклонён (причину видит куратор). */
+export const TEAM_CERT_STATUSES = ['pending', 'approved', 'rejected'] as const;
+export type TeamCertStatus = (typeof TEAM_CERT_STATUSES)[number];
+export const TEAM_CERT_STATUS_LABELS: Record<TeamCertStatus, string> = { pending: 'на проверке', approved: 'принят', rejected: 'отклонён' };
+
+/**
+ * Автопроверка сертификата (OCR на нашем сервере, server/lib/cert-ocr.ts) — только подсказка администратору,
+ * решение «принять / отклонить» всегда за человеком.
+ */
+export const CERT_OCR_STATUSES = ['ok', 'expired', 'no_date', 'low_quality', 'bad_date', 'review'] as const;
+export type CertOcrStatus = (typeof CERT_OCR_STATUSES)[number];
+export const CERT_OCR_LABELS: Record<CertOcrStatus | 'duplicate', string> = {
+  ok: 'Предварительно принят', expired: 'Просрочен', no_date: 'Дата не распознана', low_quality: 'Низкое качество',
+  bad_date: 'Некорректная дата', review: 'Требуется проверка', duplicate: 'Дубликат',
+};
+/** Сертификат должен быть не старше стольких лет (на день проверки). */
+export const CERT_MAX_AGE_YEARS = 2;
+export interface CertOcrDTO {
+  status: CertOcrStatus;
+  /** Дата сертификата, по которой проверен срок (ГГГГ-ММ-ДД), и все найденные даты. */
+  date: string | null; dates: string[];
+  /** Средняя уверенность распознавания, 0–100. */
+  confidence: number | null;
+  /** PDF с текстовым слоем — возможно, электронный оригинал, а не скан. */
+  textLayer: boolean;
+  text: string; checkedAt: string;
+}
+
+export const needsCertificates = (x: { site: string; track: string; offer?: string }) =>
+  (CERTIFICATE_FLOWS as readonly string[]).includes(`${x.site}:${x.track}`) && x.offer !== AZGROUP_REGISTER_OFFER;
+
+/** Ответ на загрузку черновика сертификата (до отправки анкеты). */
+export interface TeamCertificateDraft { id: number; fileName: string; mime: (typeof TEAM_CERT_MIMES)[number]; size: number }
+/** Что видит куратор после отправки анкеты. */
+export interface TeamCertificatePublic { id: number; fileName: string; status: TeamCertStatus; rejectReason: string; createdAt: string }
+export interface TeamCertificateDTO extends TeamCertificatePublic {
+  mime: (typeof TEAM_CERT_MIMES)[number]; size: number;
+  reviewedAt: string | null; reviewedBy: string | null;
+  /** Результат автопроверки; null — ещё не выполнена (идёт или OCR не установлен на сервере). */
+  ocr: CertOcrDTO | null;
+  /** Номера других анкет, к которым приложен этот же файл. */
+  duplicates: number[];
+}
+export const teamCertificateReview = z.object({
+  status: z.enum(TEAM_CERT_STATUSES),
+  /** Причина отклонения — её увидит куратор на сайте олимпиады. */
+  rejectReason: text(500, 'Причина').optional(),
+}).superRefine((v, ctx) => {
+  if (v.status === 'rejected' && !v.rejectReason) ctx.addIssue({ code: 'custom', path: ['rejectReason'], message: 'Укажите причину отклонения' });
+});
 
 export const olympiadUpdate = z.object({
   status: z.enum(OLYMPIAD_STATUSES).optional(),
@@ -321,8 +429,11 @@ export interface OlympiadRegistrationDTO {
   id: number; site: OlympiadSite; track: OlympiadTrack; stage: OlympiadStage;
   participantName: string; phone: string; email: string | null; answers: OlympiadAnswer[];
   offer: string; offerAcceptedAt: string; lang: Lang | null; referrer: string | null; utm: LeadUtm | null;
+  consent: ConsentDTO | null;
   status: OlympiadStatus; rejectReason: string; note: string; olympiadDate: string;
   receiptAt: string | null; confirmedAt: string | null; receipts: ReceiptDTO[];
+  /** Нужны ли сертификаты команды (робототехника Atlantia с сайта олимпиады) и какие загружены. */
+  needsCertificates: boolean; certificates: TeamCertificateDTO[];
   createdAt: string; updatedAt: string;
 }
 
@@ -331,6 +442,8 @@ export const loginInput = z.object({ email: z.email('Введите e-mail'), pa
 export const adminInput = z.object({
   email: z.email('Некорректный e-mail'), name: required(120, 'Имя'), role: z.enum(ADMIN_ROLES).default('editor'),
   password: z.string().min(10, 'Пароль не короче 10 символов').max(200).optional(), active: z.boolean().default(true),
+  /** Доступ редактора к разделу «Результаты олимпиад» по проектам (владельцу доступно всё). */
+  resultsSites: z.array(z.enum(RESULTS_SITES)).max(RESULTS_SITES.length).optional(),
 });
 export const passwordChange = z.object({ current: z.string().min(1), next: z.string().min(10, 'Пароль не короче 10 символов').max(200) });
 
@@ -360,9 +473,14 @@ export interface LeadDTO {
   lang: Lang | null; referrer: string | null; utm: LeadUtm | null;
   /** site — форма сайта, app — приложение AZ Group. */
   source: 'site' | 'app';
+  consent: ConsentDTO | null;
   createdAt: string; updatedAt: string;
 }
-export interface AdminDTO { id: number; email: string; name: string; role: (typeof ADMIN_ROLES)[number]; active: boolean; lastLoginAt: string | null }
+export interface AdminDTO {
+  id: number; email: string; name: string; role: (typeof ADMIN_ROLES)[number]; active: boolean; lastLoginAt: string | null;
+  /** Результаты каких олимпиад доступны (у владельца — все). */
+  resultsSites: ResultsSite[];
+}
 
 /** Ответ GET /api/public/content?lang= — только опубликованное, отсортированное по sort, тексты на языке lang. */
 export interface PublicContent {

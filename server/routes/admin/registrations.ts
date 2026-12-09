@@ -23,6 +23,7 @@ const { ipHash: _ip, ...cols } = {
   eventDate: t.eventDate, participantName: t.participantName, grade: t.grade, school: t.school, city: t.city, subjects: t.subjects,
   contactName: t.contactName, phone: t.phone, email: t.email, comment: t.comment, amount: t.amount, lang: t.lang,
   referrer: t.referrer, utm: t.utm, status: t.status, note: t.note, receiptAt: t.receiptAt, createdAt: t.createdAt, updatedAt: t.updatedAt, ipHash: t.ipHash,
+  consentVersion: t.consentVersion, consentAt: t.consentAt, crossBorderConsent: t.crossBorderConsent,
 };
 type Row = Omit<typeof t.$inferSelect, 'ipHash' | 'receiptTokenHash'>;
 
@@ -30,6 +31,7 @@ const toDTO = (x: Row, receipts: ReceiptDTO[] = []): RegistrationDTO => ({
   ...x,
   receiptAt: x.receiptAt?.toISOString() ?? null,
   receipts,
+  consent: x.consentVersion && x.consentAt ? { version: x.consentVersion, at: x.consentAt.toISOString(), crossBorder: x.crossBorderConsent } : null,
   grade: x.grade as RegistrationDTO['grade'],
   lang: (LANGS as readonly string[]).includes(x.lang ?? '') ? (x.lang as Lang) : null,
   utm: x.utm ?? null,

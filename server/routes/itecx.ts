@@ -28,6 +28,10 @@ export interface ItecxAnswersInput {
   lang: Lang | null;
   referrer: string | null;
   utm: LeadUtm | null;
+  /** Согласие на обработку ПД (как у анкет олимпиад: версия текста, время, трансграничная передача). */
+  consentVersion?: string;
+  consentAt?: Date;
+  crossBorderConsent?: boolean;
 }
 
 const answer = (answers: ItecxAnswersInput['answers'], key: string) => answers.find(a => a.key === key)?.value.trim() ?? '';
@@ -69,5 +73,8 @@ export async function saveItecxRegistration(input: ItecxAnswersInput, receiptTok
     lang: input.lang,
     referrer: input.referrer,
     utm: input.utm,
+    consentVersion: input.consentVersion ?? null,
+    consentAt: input.consentAt ?? null,
+    crossBorderConsent: input.crossBorderConsent ?? false,
   }, receiptTokenHash, ipHash);
 }

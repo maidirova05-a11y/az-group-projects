@@ -9,11 +9,11 @@
  */
 import { useCallback, useEffect, useState, type MouseEvent } from 'react';
 import {
-  BadgeCheck, CalendarDays, GraduationCap, CircleHelp, ClipboardList, Handshake, Inbox, LayoutDashboard, LayoutGrid, Newspaper, Settings, UserRound, Users, type LucideIcon,
+  BadgeCheck, CalendarDays, GraduationCap, Trophy, CircleHelp, ClipboardList, Handshake, Inbox, LayoutDashboard, LayoutGrid, Newspaper, Settings, UserRound, Users, type LucideIcon,
 } from 'lucide-react';
 
 export type AdminSection =
-  | 'dashboard' | 'programs' | 'projects' | 'news' | 'partners' | 'faqs' | 'registrations' | 'olympiad' | 'certificates' | 'leads' | 'settings' | 'admins' | 'account' | 'not-found';
+  | 'dashboard' | 'programs' | 'projects' | 'news' | 'partners' | 'faqs' | 'registrations' | 'olympiad' | 'results' | 'certificates' | 'leads' | 'settings' | 'admins' | 'account' | 'not-found';
 
 export interface AdminNavItem {
   section: Exclude<AdminSection, 'not-found'>;
@@ -28,6 +28,8 @@ export interface AdminNavItem {
   ownerOnly?: boolean;
   /** Не показывать в боковом меню. */
   hidden?: boolean;
+  /** Только тем, у кого есть доступ к результатам хотя бы одной олимпиады. */
+  resultsOnly?: boolean;
 }
 
 export const ADMIN_BASE = '/admin';
@@ -41,6 +43,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { section: 'faqs', path: '/admin/faqs', label: 'Вопросы', short: 'Вопросы', title: 'Частые вопросы', Icon: CircleHelp },
   { section: 'registrations', path: '/admin/registrations', label: 'Регистрации', short: 'Регистрации', title: 'Регистрации на мероприятия', Icon: ClipboardList },
   { section: 'olympiad', path: '/admin/olympiad', label: 'Олимпиады: анкеты и чеки', short: 'Олимпиады', title: 'Олимпиады: анкеты и чеки', Icon: GraduationCap },
+  { section: 'results', path: '/admin/results', label: 'Результаты олимпиад', short: 'Результаты', title: 'Результаты олимпиад', Icon: Trophy, resultsOnly: true },
   { section: 'certificates', path: '/admin/certificates', label: 'Сертификаты', short: 'Сертификаты', title: 'Сертификаты и дипломы', Icon: BadgeCheck },
   { section: 'leads', path: '/admin/leads', label: 'Заявки', short: 'Заявки', title: 'Заявки', Icon: Inbox },
   { section: 'settings', path: '/admin/settings', label: 'Настройки сайта', short: 'Настройки', title: 'Настройки сайта', Icon: Settings },

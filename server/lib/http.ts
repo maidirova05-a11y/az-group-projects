@@ -6,7 +6,7 @@ import type { ApiError } from '../../shared/schemas.js';
 
 /** Ошибка API в едином формате { error: { code, message, fields? } }. */
 export class ApiFail extends HTTPException {
-  constructor(status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 422 | 429 | 500, public code: string, message: string, public fields?: Record<string, string>, public retryAfter?: number) {
+  constructor(status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 422 | 429 | 500 | 502 | 503, public code: string, message: string, public fields?: Record<string, string>, public retryAfter?: number) {
     super(status, { message });
   }
 }

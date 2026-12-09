@@ -7,6 +7,12 @@
  *  POST /api/olympiad/registrations/:id/status   { token }             → OlympiadPublicStatus
  *  POST /api/olympiad/registrations/:id/receipt  multipart: token, file → OlympiadPublicStatus (статус → receipt)
  *
+ * Сертификаты команд по робототехнике (CERTIFICATE_FLOWS, см. server/lib/team-certificates.ts):
+ *  POST /api/olympiad/team-certificates            multipart: draft, file → 201 TeamCertificateDraft (до отправки анкеты)
+ *  POST /api/olympiad/team-certificates/:id/delete { draft }             → { ok } (убрать или заменить файл до отправки)
+ *  POST /api/olympiad/registrations/:id/team-certificates multipart: token, file → OlympiadPublicStatus (замена отклонённого)
+ * Анкета из CERTIFICATE_FLOWS принимается только с draft и 1–5 номерами сертификатов этого черновика.
+ *
  * token — секрет, который знает только браузер участника (в базе — sha256). Cookie не используются,
  * поэтому CSRF-проверка не нужна; CORS открыт только для сайтов олимпиад (и localhost для разработки).
  * Защита: ловушка website, 20 регистраций с IP за 10 минут, повтор той же анкеты за 10 минут не создаёт дубль.
@@ -20,7 +26,13 @@ import { ApiFail, assertJson, body, idParam } from '../lib/http.js';
 import { clientIp, hashIp } from '../lib/ratelimit.js';
 import { hashToken, newToken, readReceiptUpload, storeReceipt, tokenMatches } from '../lib/receipts.js';
 import {
-  olympiadInput, type OlympiadCreated, type OlympiadPublicStatus, type OlympiadSite, type OlympiadStage, type OlympiadStatus, type OlympiadTrack,
+  attachCertificates, certificatesFor, deleteDraftCertificate, readCertificateUpload, storeDraftCertificate, storeRegistrationCertificate,
+  toPublicCertificate,
+} from '../lib/team-certificates.js';
+import {
+  CONSENT_LEGACY, PD_CONSENT_VERSION,
+  needsCertificates, olympiadInput, type OlympiadCreated, type OlympiadPublicStatus, type OlympiadSite, type OlympiadStage, type OlympiadStatus,
+  type OlympiadTrack, type TeamCertificateDraft,
 } from '../../shared/schemas.js';
 import { cleanReferrer, cleanUtm, line, multiline, parseLeadLang } from './leads.js';
 import { saveItecxRegistration } from './itecx.js';
@@ -63,6 +75,10 @@ r.post('/registrations', async c => {
     lang: parseLeadLang(input.lang),
     referrer: cleanReferrer(input.referrer, c.req.header('host')),
     utm: cleanUtm(input.utm),
+    // Старая форма (одна галочка «оферта + согласие») не присылает pdConsent — помечаем, какой текст был принят.
+    consentVersion: input.pdConsent ? PD_CONSENT_VERSION : CONSENT_LEGACY,
+    consentAt: new Date(),
+    crossBorderConsent: input.crossBorder === true,
   };
   const date = answerValue(reg.answers, 'olympiad_date');
   if (!reg.participantName) throw new ApiFail(422, 'validation', 'Проверьте поля формы', { participantName: 'ФИО участника: обязательно' });
@@ -74,7 +90,8 @@ r.post('/registrations', async c => {
     if (itecxId == null) throw new ApiFail(429, 'rate_limited', 'Слишком много регистраций, попробуйте позже', undefined, WINDOW_MINUTES * 60);
     return c.json({ ok: true, id: itecxId, token } satisfies OlympiadCreated, 201);
   }
-  const id = await saveOlympiadRegistration(date ? { ...reg, olympiadDate: line(date).slice(0, 200) } : reg, hashToken(token), hashIp(clientIp(c)));
+  const certs = needsCertificates(reg) ? { draft: input.draft, ids: input.certificates } : undefined;
+  const id = await saveOlympiadRegistration(date ? { ...reg, olympiadDate: line(date).slice(0, 200) } : reg, hashToken(token), hashIp(clientIp(c)), certs);
   if (id == null) throw new ApiFail(429, 'rate_limited', 'Слишком много регистраций, попробуйте позже', undefined, WINDOW_MINUTES * 60);
   return c.json({ ok: true, id, token } satisfies OlympiadCreated, 201);
 });
@@ -87,7 +104,9 @@ const answerValue = (answers: readonly { key: string; value: string }[] | undefi
  * та же анкета (телефон, ФИО, олимпиада, направление, этап и поле event, если есть) за 10 минут не создаёт новую запись,
  * а получает новый токен. Возвращает номер анкеты или null, если превышен лимит.
  */
-export async function saveOlympiadRegistration(reg: NewOlympiadRegistration, tokenHash: string, ipHash: string): Promise<number | null> {
+export async function saveOlympiadRegistration(
+  reg: NewOlympiadRegistration, tokenHash: string, ipHash: string, certs?: { draft?: string; ids?: number[] },
+): Promise<number | null> {
   const event = answerValue(reg.answers, 'event');
   return db().transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock(4, hashtext(${ipHash}))`);
@@ -103,10 +122,16 @@ export async function saveOlympiadRegistration(reg: NewOlympiadRegistration, tok
     )).limit(1);
     if (dup) {
       // Повторная отправка (двойной клик, обновили страницу): тот же номер, новый токен — старый перестаёт действовать.
-      await tx.update(t).set({ tokenHash, answers: reg.answers, email: reg.email, ...(reg.olympiadDate ? { olympiadDate: reg.olympiadDate } : {}), updatedAt: new Date() }).where(eq(t.id, dup.id));
+      await tx.update(t).set({
+        tokenHash, answers: reg.answers, email: reg.email, ...(reg.olympiadDate ? { olympiadDate: reg.olympiadDate } : {}),
+        ...(reg.consentVersion ? { consentVersion: reg.consentVersion, consentAt: reg.consentAt, crossBorderConsent: reg.crossBorderConsent } : {}),
+        updatedAt: new Date(),
+      }).where(eq(t.id, dup.id));
+      if (certs) await attachCertificates(tx, dup.id, certs.draft, certs.ids);
       return dup.id;
     }
     const [row] = await tx.insert(t).values({ ...reg, tokenHash, ipHash }).returning({ id: t.id });
+    if (certs) await attachCertificates(tx, row.id, certs.draft, certs.ids);
     return row.id;
   });
 }
@@ -122,10 +147,12 @@ async function ownRow(id: number, token: unknown): Promise<Row> {
 async function publicStatus(row: Row): Promise<OlympiadPublicStatus> {
   const [{ n }] = await db().select({ n: count() }).from(schema.receipts)
     .where(and(eq(schema.receipts.ownerKind, 'olympiad'), eq(schema.receipts.ownerId, row.id)));
-  return {
+  const out: OlympiadPublicStatus = {
     id: row.id, site: row.site as OlympiadSite, track: row.track as OlympiadTrack, stage: row.stage as OlympiadStage,
     status: row.status as OlympiadStatus, receipts: n, rejectReason: row.status === 'rejected' ? row.rejectReason : '',
   };
+  if (needsCertificates(row)) out.certificates = ((await certificatesFor([row.id])).get(row.id) ?? []).map(toPublicCertificate);
+  return out;
 }
 
 r.post('/registrations/:id/status', async c => {
@@ -146,6 +173,31 @@ r.post('/registrations/:id/receipt', async c => {
   const [updated] = await db().update(t).set({ status: 'receipt', rejectReason: '', receiptAt: new Date(), updatedAt: new Date() })
     .where(and(eq(t.id, id), notInArray(t.status, ['confirmed', 'cancelled', 'spam']))).returning();
   return c.json(await publicStatus(updated ?? row));
+});
+
+/* ── сертификаты команд ───────────────────────────────────────────── */
+r.post('/team-certificates', async c => {
+  const file = await readCertificateUpload(c, 'draft');
+  const saved = await storeDraftCertificate(file, hashIp(clientIp(c)));
+  return c.json(saved satisfies TeamCertificateDraft, 201);
+});
+
+r.post('/team-certificates/:id/delete', async c => {
+  const id = idParam(c);
+  assertJson(c);
+  const raw = (await c.req.json().catch(() => null)) as { draft?: unknown } | null;
+  await deleteDraftCertificate(id, raw?.draft);
+  return c.json({ ok: true });
+});
+
+r.post('/registrations/:id/team-certificates', async c => {
+  const id = idParam(c);
+  const file = await readCertificateUpload(c, 'token');
+  const row = await ownRow(id, file.secret);
+  if (!needsCertificates(row)) throw new ApiFail(409, 'not_needed', 'Для этой анкеты сертификаты не нужны');
+  if (row.status === 'cancelled' || row.status === 'spam') throw new ApiFail(409, 'closed', 'Регистрация отменена — свяжитесь с менеджером');
+  await storeRegistrationCertificate(id, file, hashIp(clientIp(c)));
+  return c.json(await publicStatus(row));
 });
 
 export default r;

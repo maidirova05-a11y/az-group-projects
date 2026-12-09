@@ -11,15 +11,16 @@ import { db, schema } from '../../db/client.js';
 import { requireOwner } from '../../auth/middleware.js';
 import { ApiFail, body, idParam } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
+import { resultsSitesFor } from '../../auth/util.js';
 import { adminInput, type AdminDTO } from '../../../shared/schemas.js';
 
 const { admins } = schema;
 const r = new Hono<AppEnv>();
 r.use('*', requireOwner);
 
-const cols = { id: admins.id, email: admins.email, name: admins.name, role: admins.role, active: admins.active, lastLoginAt: admins.lastLoginAt };
-type Row = { id: number; email: string; name: string; role: AdminDTO['role']; active: boolean; lastLoginAt: Date | null };
-const toDTO = (a: Row): AdminDTO => ({ ...a, lastLoginAt: a.lastLoginAt ? a.lastLoginAt.toISOString() : null });
+const cols = { id: admins.id, email: admins.email, name: admins.name, role: admins.role, active: admins.active, lastLoginAt: admins.lastLoginAt, resultsSites: admins.resultsSites };
+type Row = { id: number; email: string; name: string; role: AdminDTO['role']; active: boolean; lastLoginAt: Date | null; resultsSites: string[] };
+const toDTO = (a: Row): AdminDTO => ({ ...a, lastLoginAt: a.lastLoginAt ? a.lastLoginAt.toISOString() : null, resultsSites: resultsSitesFor(a) });
 
 const emailTaken = () => new ApiFail(409, 'email_taken', 'Администратор с таким e-mail уже есть', { email: 'E-mail уже используется' });
 const isUniqueViolation = (e: unknown) => {
@@ -55,7 +56,7 @@ r.post('/', async c => {
   try {
     const row = await db().transaction(async tx => {
       await ensureEmailFree(tx, email);
-      const [created] = await tx.insert(admins).values({ email, name: input.name, role: input.role, active: input.active, passwordHash }).returning(cols);
+      const [created] = await tx.insert(admins).values({ email, name: input.name, role: input.role, active: input.active, passwordHash, resultsSites: [...new Set(input.resultsSites ?? [])] }).returning(cols);
       return created;
     });
     await audit(c, 'create', 'admin', row.id, { email, role: row.role, active: row.active });
@@ -78,6 +79,7 @@ r.patch('/:id', async c => {
   if (sent.has('name') && input.name !== undefined) changes.name = input.name;
   if (sent.has('role') && input.role !== undefined) changes.role = input.role;
   if (sent.has('active') && input.active !== undefined) changes.active = input.active;
+  if (sent.has('resultsSites') && input.resultsSites !== undefined) changes.resultsSites = [...new Set(input.resultsSites)];
   if (sent.has('password') && input.password) changes.passwordHash = await hashPassword(input.password);
 
   try {

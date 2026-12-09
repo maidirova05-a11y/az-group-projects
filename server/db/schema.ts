@@ -42,6 +42,8 @@ export const admins = pgTable('admins', {
    * все ранее выданные cookie сразу перестают действовать («выйти везде»).
    */
   sessionVersion: integer('session_version').notNull().default(0),
+  /** Результаты каких олимпиад (atlantia, fibonacci) видит редактор в разделе «Результаты олимпиад». Владелец видит все. */
+  resultsSites: text('results_sites').array().notNull().default(sql`'{}'::text[]`),
   ...timestamps,
 }, t => [uniqueIndex('admins_email_lower_uq').on(sql`lower(${t.email})`)]);
 
@@ -161,6 +163,9 @@ export const leads = pgTable('leads', {
   referrer: text('referrer'),
   /** UTM-метки первого визита: { source?, medium?, campaign?, term?, content? } — чтобы видеть, какие запросы и кампании приводят заявки. */
   utm: jsonb('utm').$type<LeadUtm>(),
+  /** Согласие на обработку ПД: редакция текста (PD_CONSENT_VERSION / CONSENT_LEGACY) и время; null — до 09.12.2026 или из приложения. */
+  consentVersion: text('consent_version'),
+  consentAt: timestamp('consent_at', { withTimezone: true }),
   /** Откуда заявка: site — форма сайта, app — приложение AZ Group (app.azgroup.kz, см. server/lib/app-sync.ts). */
   source: text('source').notNull().default('site'),
   /** Для заявок из приложения: «<вид>:<id в приложении>» — защита от повторного импорта. */
@@ -202,6 +207,11 @@ export const registrations = pgTable('registrations', {
   lang: text('lang'),
   referrer: text('referrer'),
   utm: jsonb('utm').$type<LeadUtm>(),
+  /** Согласие на обработку ПД: редакция текста (PD_CONSENT_VERSION / CONSENT_LEGACY) и время; null — до 09.12.2026 или из приложения. */
+  consentVersion: text('consent_version'),
+  consentAt: timestamp('consent_at', { withTimezone: true }),
+  /** Согласие на трансграничную передачу (международный этап). */
+  crossBorderConsent: boolean('cross_border_consent').notNull().default(false),
   status: registrationStatus('status').notNull().default('new'),
   note: text('note').notNull().default(''),
   ipHash: text('ip_hash'),
@@ -275,6 +285,11 @@ export const olympiadRegistrations = pgTable('olympiad_registrations', {
   lang: text('lang'),
   referrer: text('referrer'),
   utm: jsonb('utm').$type<LeadUtm>(),
+  /** Согласие на обработку ПД: редакция текста (PD_CONSENT_VERSION / CONSENT_LEGACY) и время; null — до 09.12.2026 или из приложения. */
+  consentVersion: text('consent_version'),
+  consentAt: timestamp('consent_at', { withTimezone: true }),
+  /** Согласие на трансграничную передачу (международный этап). */
+  crossBorderConsent: boolean('cross_border_consent').notNull().default(false),
   /** sha256 секрета участника (загрузка чека, просмотр статуса). */
   tokenHash: text('token_hash').notNull(),
   status: olympiadStatus('status').notNull().default('new'),
@@ -308,3 +323,40 @@ export const receipts = pgTable('receipts', {
   data: bytea('data').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, t => [index('receipts_owner_idx').on(t.ownerKind, t.ownerId)]);
+
+/**
+ * Сертификаты команд по робототехнике (фото или скан бумажного сертификата об участии в соревнованиях).
+ * Куратор загружает их до отправки анкеты: файл привязан к черновику (draft_hash — sha256 секрета браузера),
+ * при отправке анкеты получает registration_id. Непривязанные черновики старше суток удаляются.
+ * Решение по каждому файлу принимает администратор (status, reject_reason — его видит куратор).
+ */
+export const teamCertificates = pgTable('team_certificates', {
+  id: serial('id').primaryKey(),
+  registrationId: integer('registration_id'),
+  draftHash: text('draft_hash').notNull(),
+  fileName: text('file_name').notNull(),
+  mime: text('mime').notNull(),
+  size: integer('size').notNull(),
+  /** sha256 содержимого: тот же файл дважды к одной анкете не загрузить. */
+  sha256: text('sha256').notNull(),
+  data: bytea('data').notNull(),
+  status: text('status').notNull().default('pending'),
+  rejectReason: text('reject_reason').notNull().default(''),
+  reviewedBy: integer('reviewed_by'),
+  reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+  ipHash: text('ip_hash'),
+  /** Автопроверка (server/lib/cert-ocr.ts): null — ещё не выполнена. */
+  ocrStatus: text('ocr_status'),
+  ocrDate: date('ocr_date', { mode: 'string' }),
+  ocrDates: text('ocr_dates').array().notNull().default(sql`'{}'::text[]`),
+  ocrConfidence: integer('ocr_confidence'),
+  ocrText: text('ocr_text').notNull().default(''),
+  ocrTextLayer: boolean('ocr_text_layer').notNull().default(false),
+  ocrCheckedAt: timestamp('ocr_checked_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  index('team_cert_reg_idx').on(t.registrationId),
+  index('team_cert_sha_idx').on(t.sha256),
+  index('team_cert_draft_idx').on(t.draftHash, t.createdAt),
+  index('team_cert_ip_idx').on(t.ipHash, t.createdAt),
+]);

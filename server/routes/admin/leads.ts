@@ -19,12 +19,14 @@ const r = new Hono<AppEnv>();
 const cols = {
   id: leads.id, name: leads.name, phone: leads.phone, topic: leads.topic, message: leads.message,
   page: leads.page, status: leads.status, note: leads.note, lang: leads.lang, referrer: leads.referrer, utm: leads.utm, source: leads.source,
+  consentVersion: leads.consentVersion, consentAt: leads.consentAt,
   createdAt: leads.createdAt, updatedAt: leads.updatedAt,
 };
 type Row = Omit<typeof leads.$inferSelect, 'ipHash' | 'externalId'>;
 
 const toDTO = (l: Row): LeadDTO => ({
   ...l, source: l.source === 'app' ? 'app' : 'site', lang: (LANGS as readonly string[]).includes(l.lang ?? '') ? (l.lang as Lang) : null, utm: l.utm ?? null,
+  consent: l.consentVersion && l.consentAt ? { version: l.consentVersion, at: l.consentAt.toISOString(), crossBorder: false } : null,
   createdAt: l.createdAt.toISOString(), updatedAt: l.updatedAt.toISOString(),
 });
 

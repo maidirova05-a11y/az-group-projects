@@ -6,7 +6,7 @@ import { db, schema } from '../db/client.js';
 import { ApiFail, assertJson, body } from '../lib/http.js';
 import { log } from '../lib/logger.js';
 import { clientIp, hashIp } from '../lib/ratelimit.js';
-import { leadInput, type LeadUtm } from '../../shared/schemas.js';
+import { leadInput, PD_CONSENT_VERSION, type LeadUtm } from '../../shared/schemas.js';
 import { LANGS, type Lang } from '../../shared/i18n.js';
 
 const LIMIT = 5;
@@ -77,6 +77,8 @@ r.post('/', async c => {
     lang: parseLeadLang(input.lang),
     referrer: cleanReferrer(input.referrer, c.req.header('host')),
     utm: cleanUtm(input.utm),
+    consentVersion: PD_CONSENT_VERSION,
+    consentAt: new Date(),
   };
   const fields: Record<string, string> = {};
   if (!lead.name) fields.name = 'Имя: обязательно';

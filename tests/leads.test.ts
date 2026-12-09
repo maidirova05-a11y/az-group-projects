@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { PD_CONSENT_VERSION } from '../shared/schemas';
 import { eq, sql } from 'drizzle-orm';
 import { asOwner, Client, db, expectJson, schema, uniq } from './helpers';
 
-const valid = (name: string) => ({ name, phone: '+7 (701) 123-45-67', topic: 'Fibonacci', message: 'Хочу участвовать\nв олимпиаде', page: '/calendar' });
+const valid = (name: string) => ({ name, phone: '+7 (701) 123-45-67', topic: 'Fibonacci', message: 'Хочу участвовать\nв олимпиаде', page: '/calendar', pdConsent: true });
 const findByName = (name: string) => db().select().from(schema.leads).where(eq(schema.leads.name, name));
 
 describe('POST /api/leads', () => {
@@ -12,14 +13,16 @@ describe('POST /api/leads', () => {
     expect(await expectJson(res, 201)).toEqual({ ok: true });
     const rows = await findByName(name);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ status: 'new', topic: 'Fibonacci', page: '/calendar', message: 'Хочу участвовать\nв олимпиаде' });
+    expect(rows[0]).toMatchObject({ status: 'new', topic: 'Fibonacci', page: '/calendar', message: 'Хочу участвовать\nв олимпиаде', consentVersion: PD_CONSENT_VERSION });
     expect(rows[0].ipHash).toBeTruthy();
   });
 
   it('reports missing required fields in Russian, not zod English', async () => {
     const res = await new Client().post('/leads', {}, { csrf: false });
     const data = await expectJson(res, 422);
-    expect(data.error.fields).toEqual({ name: 'Обязательное поле', phone: 'Обязательное поле', topic: 'Обязательное поле' });
+    expect(data.error.fields).toEqual({
+      name: 'Обязательное поле', phone: 'Обязательное поле', topic: 'Обязательное поле', pdConsent: 'Нужно согласие на обработку персональных данных',
+    });
   });
 
   it('returns 422 with field errors for invalid input', async () => {

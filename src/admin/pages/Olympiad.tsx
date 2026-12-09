@@ -16,8 +16,9 @@ import {
   Badge, Button, DataTable, Drawer, Field, IconButton, Input, Modal, PageHeader, Pagination, Panel, SearchInput, Segmented, Select, Textarea, Toolbar,
   useAdminStats, useConfirm, useToast, type Column, type Tone,
 } from '../ui';
-import { almatyExact, almatyRelative, copyText, telHref, whatsappHref } from './ops/format';
+import { almatyExact, almatyRelative, consentText, copyText, telHref, whatsappHref } from './ops/format';
 import { leadSourceLabel } from './ops/LeadDrawer';
+import { certificateSummary, TeamCertificates } from './ops/TeamCertificates';
 import './ops/ops.css';
 
 type Tab = OlympiadStatus | 'all';
@@ -106,6 +107,8 @@ function OlympiadDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: OlympiadR
   };
   const tel = telHref(reg.phone);
   const src = leadSourceLabel(reg);
+  const certs = certificateSummary(reg);
+  const certBlock = reg.needsCertificates && certs.approved === 0;
 
   return (
     <Drawer
@@ -127,7 +130,8 @@ function OlympiadDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: OlympiadR
             ? <Button size="sm" variant="outline" icon={FileText} onClick={() => setShowReceipts(true)}>{reg.receipts.length > 1 ? `Открыть чеки (${reg.receipts.length})` : 'Открыть чек'}</Button>
             : <span className="oly-no-receipt">Чек не загружен</span>}
           {reg.status !== 'confirmed' && (
-            <Button size="sm" icon={CircleCheck} loading={busy === 'confirm'} disabled={!!busy}
+            <Button size="sm" icon={CircleCheck} loading={busy === 'confirm'} disabled={!!busy || certBlock}
+              title={certBlock ? 'Сначала примите хотя бы один сертификат команды' : undefined}
               onClick={() => void patch({ status: 'confirmed' }, 'Оплата подтверждена', 'confirm')}>Оплата подтверждена</Button>
           )}
           {reg.status !== 'rejected' && reg.receipts.length > 0 && !rejecting && (
@@ -152,6 +156,8 @@ function OlympiadDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: OlympiadR
           </>
         )}
 
+        {reg.needsCertificates && <TeamCertificates reg={reg} onUpdated={onUpdated} />}
+
         <p className="ops-section-label">Анкета</p>
         <dl className="oly-meta">
           <MetaItem label="Олимпиада" value={projectLabel(reg)} />
@@ -162,8 +168,9 @@ function OlympiadDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: OlympiadR
           <MetaItem label="E-mail" value={reg.email ? <a href={`mailto:${reg.email}`}>{reg.email}</a> : '—'} />
           {reg.answers.filter(a => a.value && a.key !== 'olympiad_date').map(a => <MetaItem key={a.key} label={a.label} value={a.value} wide={a.value.length > 60} />)}
           <MetaItem label="Оферта" wide={reg.offer === AZGROUP_REGISTER_OFFER} value={reg.offer === AZGROUP_REGISTER_OFFER
-            ? <>не показывалась — регистрация на azgroup.kz/register, согласие на обработку данных {almatyExact(reg.offerAcceptedAt)}</>
+            ? <>не показывалась — регистрация на azgroup.kz/register ({almatyExact(reg.offerAcceptedAt)})</>
             : <>принята {almatyExact(reg.offerAcceptedAt)} <span className="muted">({reg.offer})</span></>} />
+          <MetaItem label="Согласие на обработку ПД" wide value={consentText(reg.consent, { abroad: reg.stage === 'international' })} />
           <MetaItem label="Получена" value={<>{almatyExact(reg.createdAt)} <span className="muted">(Алматы)</span></>} />
           {reg.confirmedAt && <MetaItem label="Оплата подтверждена" value={almatyExact(reg.confirmedAt)} />}
           <MetaItem label="Источник" value={<>{src ?? <span className="muted">прямой заход</span>}{reg.lang && <span className="muted"> · {reg.lang}</span>}</>} />
@@ -172,7 +179,7 @@ function OlympiadDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: OlympiadR
         <p className="ops-section-label" id={`os-${reg.id}`}>Статус</p>
         <div className="ops-status-row" role="group" aria-labelledby={`os-${reg.id}`}>
           {ORDER.map(s => (
-            <button key={s} type="button" className="ops-status-btn" aria-pressed={reg.status === s} disabled={!!busy}
+            <button key={s} type="button" className="ops-status-btn" aria-pressed={reg.status === s} disabled={!!busy || (s === 'confirmed' && certBlock && reg.status !== 'confirmed')}
               onClick={() => {
                 if (s === reg.status) return;
                 if (s === 'rejected') { setRejecting(true); return; }
@@ -246,6 +253,12 @@ export default function OlympiadPage() {
     { key: 'createdAt', header: 'Дата', render: x => <time className="ops-date" dateTime={x.createdAt} title={`${almatyExact(x.createdAt)} (Алматы)`}>{almatyRelative(x.createdAt)}<small>{almatyExact(x.createdAt)}</small></time> },
     { key: 'phone', header: 'Телефон', hideOnMobile: true, render: x => <a className="ops-tel mono" href={telHref(x.phone)} onClick={e => e.stopPropagation()}>{x.phone}</a> },
     { key: 'receipts', header: 'Чек', render: x => (x.receipts.length ? <Badge tone="info">{x.receipts.length > 1 ? `${x.receipts.length} файла` : 'есть'}</Badge> : <span className="muted">нет</span>) },
+    { key: 'certificates', header: 'Сертификаты', hideOnMobile: true, render: x => {
+      if (!x.needsCertificates) return <span className="muted">—</span>;
+      const s = certificateSummary(x);
+      if (!s.total) return <Badge tone="danger">нет</Badge>;
+      return <Badge tone={s.approved ? 'success' : s.pending ? 'warning' : 'danger'}>{s.approved ? `принято ${s.approved} из ${s.total}` : s.pending ? `на проверке: ${s.pending}` : 'отклонены'}</Badge>;
+    } },
     { key: 'status', header: 'Статус', render: x => <Pill status={x.status} /> },
   ];
 
