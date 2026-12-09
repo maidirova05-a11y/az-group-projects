@@ -76,14 +76,14 @@ const t: ContentTranslationSource = {
 
   projects: {
     fibonacci: {
-      name: 'Fibonacci International Olympiad',
+      name: 'Fibonacci Maths & Robot Olympiad',
       tagline: 'International mathematics olympiad',
       description:
         'International mathematics olympiad for students in grades 3–12. The national stage takes place in cities across Kazakhstan, and the world final is held in Turkey, Italy and Spain. Winners receive valuable prizes, free trips abroad and grants to leading universities.',
       category: 'Olympiads',
     },
     atlantia: {
-      name: 'Atlantia STEM Olympiads',
+      name: 'Atlantia Science & STEM Olympiads',
       tagline: 'International subject olympiads',
       description:
         'International olympiads in mathematics, physics, computer science, chemistry and biology for students in grades 3–11 (12). Atlantia STEM is a separate track of robotics olympiads. The world final is held in Turkey and Spain.',
