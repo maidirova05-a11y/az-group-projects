@@ -30,6 +30,7 @@ import adminCertificates from './routes/admin/certificates.js';
 import olympiad from './routes/olympiad.js';
 import adminOlympiad from './routes/admin/olympiad.js';
 import adminReceipts from './routes/admin/receipts.js';
+import adminResults from './routes/admin/results.js';
 import { RECEIPT_MAX_BYTES } from '../shared/schemas.js';
 
 export const app = new Hono<AppEnv>().basePath('/api');
@@ -101,5 +102,6 @@ app.route('/admin/stats', adminStats);
 app.route('/admin/certificates', adminCertificates);
 app.route('/admin/olympiad', adminOlympiad);
 app.route('/admin/receipts', adminReceipts);
+app.route('/admin/results', adminResults); // результаты олимпиад (чтение с сайтов Atlantia и Fibonacci)
 
 export default app;

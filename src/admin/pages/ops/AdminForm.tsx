@@ -30,6 +30,7 @@ export function AdminForm({ item, me, activeOwners, onClose, onSaved }: AdminFor
   const lastOwner = !!item && item.role === 'owner' && item.active && activeOwners <= 1;
   const form = useForm((isNew ? createSchema : editSchema) as typeof createSchema, {
     name: item?.name ?? '', email: item?.email ?? '', role: item?.role ?? 'editor', active: item?.active ?? true, password: '',
+    resultsSites: item?.resultsSites ?? [],
   });
   const [show, setShow] = useState(isNew);
   const v = form.values;
@@ -119,6 +120,16 @@ export function AdminForm({ item, me, activeOwners, onClose, onSaved }: AdminFor
           onChange={val => form.set('active', val)}
         />
       </div>
+      <fieldset className="ops-results-access">
+        <legend>Доступ к разделу «Результаты олимпиад»</legend>
+        {v.role === 'owner'
+          ? <p className="muted">Владелец видит результаты всех олимпиад.</p>
+          : (['atlantia', 'fibonacci'] as const).map(site => (
+            <Switch key={site} label={site === 'atlantia' ? 'Atlantia' : 'Fibonacci'}
+              checked={(v.resultsSites ?? []).includes(site)}
+              onChange={on => form.set('resultsSites', on ? [...new Set([...(v.resultsSites ?? []), site])] : (v.resultsSites ?? []).filter(x => x !== site))} />
+          ))}
+      </fieldset>
     </Drawer>
   );
 }

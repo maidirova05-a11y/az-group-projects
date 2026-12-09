@@ -1,10 +1,14 @@
 /** Вспомогательные функции авторизации: DTO, CSRF (IP — в server/lib/ratelimit.ts). */
 import type { Context } from 'hono';
 import { ApiFail } from '../lib/http.js';
-import type { AdminDTO } from '../../shared/schemas.js';
+import { OLYMPIAD_SITES, type AdminDTO, type OlympiadSite } from '../../shared/schemas.js';
 import type { schema } from '../db/client.js';
 
 type AdminRow = typeof schema.admins.$inferSelect;
+
+/** Олимпиады, результаты которых видит админ: владелец — все, редактор — отмеченные владельцем. */
+export const resultsSitesFor = (a: { role: string; resultsSites?: string[] | null }): OlympiadSite[] =>
+  a.role === 'owner' ? [...OLYMPIAD_SITES] : OLYMPIAD_SITES.filter(s => (a.resultsSites ?? []).includes(s));
 
 export const toAdminDTO = (a: AdminRow): AdminDTO => ({
   id: a.id,
@@ -13,6 +17,7 @@ export const toAdminDTO = (a: AdminRow): AdminDTO => ({
   role: a.role,
   active: a.active,
   lastLoginAt: a.lastLoginAt ? a.lastLoginAt.toISOString() : null,
+  resultsSites: resultsSitesFor(a),
 });
 
 export const CSRF_HEADER = 'X-Requested-With';

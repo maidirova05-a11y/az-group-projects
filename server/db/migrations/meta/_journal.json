@@ -134,6 +134,13 @@
       "when": 1796833061082,
       "tag": "0018_team_certificates",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796833750946,
+      "tag": "0019_admins_results_sites",
+      "breakpoints": true
     }
   ]
 }

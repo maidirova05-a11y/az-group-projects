@@ -19,8 +19,8 @@ function NavBadge({ item }: { item: AdminNavItem }) {
 }
 
 function useVisibleNav() {
-  const { isOwner } = useAuth();
-  return ADMIN_NAV.filter(n => !n.hidden && (!n.ownerOnly || isOwner));
+  const { isOwner, admin } = useAuth();
+  return ADMIN_NAV.filter(n => !n.hidden && (!n.ownerOnly || isOwner) && (!n.resultsOnly || (admin?.resultsSites.length ?? 0) > 0));
 }
 
 function TopBar() {

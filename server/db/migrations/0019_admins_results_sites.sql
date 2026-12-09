@@ -1,0 +1,1 @@
+ALTER TABLE "admins" ADD COLUMN "results_sites" text[] DEFAULT '{}'::text[] NOT NULL;

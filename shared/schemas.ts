@@ -377,6 +377,8 @@ export const loginInput = z.object({ email: z.email('Введите e-mail'), pa
 export const adminInput = z.object({
   email: z.email('Некорректный e-mail'), name: required(120, 'Имя'), role: z.enum(ADMIN_ROLES).default('editor'),
   password: z.string().min(10, 'Пароль не короче 10 символов').max(200).optional(), active: z.boolean().default(true),
+  /** Доступ редактора к разделу «Результаты олимпиад» по проектам (владельцу доступно всё). */
+  resultsSites: z.array(z.enum(['atlantia', 'fibonacci'])).max(2).optional(),
 });
 export const passwordChange = z.object({ current: z.string().min(1), next: z.string().min(10, 'Пароль не короче 10 символов').max(200) });
 
@@ -408,7 +410,11 @@ export interface LeadDTO {
   source: 'site' | 'app';
   createdAt: string; updatedAt: string;
 }
-export interface AdminDTO { id: number; email: string; name: string; role: (typeof ADMIN_ROLES)[number]; active: boolean; lastLoginAt: string | null }
+export interface AdminDTO {
+  id: number; email: string; name: string; role: (typeof ADMIN_ROLES)[number]; active: boolean; lastLoginAt: string | null;
+  /** Результаты каких олимпиад доступны (у владельца — все). */
+  resultsSites: OlympiadSite[];
+}
 
 /** Ответ GET /api/public/content?lang= — только опубликованное, отсортированное по sort, тексты на языке lang. */
 export interface PublicContent {

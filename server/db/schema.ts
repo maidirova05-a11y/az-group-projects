@@ -42,6 +42,8 @@ export const admins = pgTable('admins', {
    * все ранее выданные cookie сразу перестают действовать («выйти везде»).
    */
   sessionVersion: integer('session_version').notNull().default(0),
+  /** Результаты каких олимпиад (atlantia, fibonacci) видит редактор в разделе «Результаты олимпиад». Владелец видит все. */
+  resultsSites: text('results_sites').array().notNull().default(sql`'{}'::text[]`),
   ...timestamps,
 }, t => [uniqueIndex('admins_email_lower_uq').on(sql`lower(${t.email})`)]);
 

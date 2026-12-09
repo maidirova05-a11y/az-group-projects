@@ -21,6 +21,7 @@ const PAGES: Record<Exclude<AdminSection, 'not-found'>, ComponentType> = {
   faqs: lazy(() => import('./pages/Faqs')),
   registrations: lazy(() => import('./pages/Registrations')),
   olympiad: lazy(() => import('./pages/Olympiad')),
+  results: lazy(() => import('./pages/Results')),
   certificates: lazy(() => import('./pages/Certificates')),
   leads: lazy(() => import('./pages/Leads')),
   settings: lazy(() => import('./pages/Settings')),
