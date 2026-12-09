@@ -45,6 +45,8 @@ describe('POST /api/olympiad/registrations', () => {
 
     const pre = await app.request('/api/olympiad/registrations', { method: 'OPTIONS', headers: { Origin: 'https://www.fibonacci-olympiads.kz', 'Access-Control-Request-Method': 'POST' } });
     expect(pre.headers.get('access-control-allow-origin')).toBe('https://www.fibonacci-olympiads.kz');
+    const itecx = await app.request('/api/olympiad/registrations', { method: 'OPTIONS', headers: { Origin: 'https://itecx.kz', 'Access-Control-Request-Method': 'POST' } });
+    expect(itecx.headers.get('access-control-allow-origin')).toBe('https://itecx.kz');
   });
 
   it('validates consent, track of the site, phone and duplicate answer keys', async () => {
@@ -54,6 +56,8 @@ describe('POST /api/olympiad/registrations', () => {
     expect(dupKeys.error.fields['answers.1.key']).toBeTruthy();
     await expectJson(await post(valid({ site: 'atlantia', track: 'robotics', stage: 'international' })), 201);
     await expectJson(await post(valid({ site: 'fibonacci', track: 'math' })), 201);
+    await expectJson(await post(valid({ site: 'itecx', track: 'college', offer: 'itecx-2026' }), freshIp(), 'https://itecx.kz'), 201);
+    await expectJson(await post(valid({ site: 'itecx', track: 'math' })), 422);
   });
 
   it('same questionnaire twice in 10 minutes keeps one row and rotates the token', async () => {
