@@ -168,7 +168,11 @@
 .res-pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
 .res-size { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .res-size select { width: auto; min-height: 34px; }
-.res-meta { grid-template-columns: 1fr; }
+.res-meta { grid-template-columns: 1fr 1fr; gap: 10px 20px; }
+.res-score { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; }
+.res-score b { font-size: 28px; line-height: 1; }
+.res-score span { color: var(--muted); font-size: 13px; }
+.res-score .badge { align-self: center; margin-left: 6px; }
 .ops-results-access { border: 0; padding: 0; margin: 18px 0 0; display: grid; gap: 8px; }
 .ops-results-access legend { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
 @media (max-width: 900px) {
