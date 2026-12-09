@@ -136,6 +136,10 @@
 .oly-cert-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .oly-cert-actions .btn-sm { min-height: 30px; padding: 0 10px; font-size: 13px; }
 .oly-cert-reject { display: grid; gap: 6px; margin-top: 4px; }
+.oly-cert-ocr { display: grid; gap: 2px; margin-top: 4px; padding: 6px 8px; border-radius: 6px; background: var(--surface-2, #f4f4f5); }
+.oly-cert-ocr-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.oly-cert-ocr-head .btn-sm { min-height: 26px; padding: 0 8px; font-size: 12px; margin-left: auto; }
+.oly-cert-ocr-text pre { max-height: 180px; overflow: auto; margin: 4px 0 0; white-space: pre-wrap; font-size: 12px; }
 .oly-viewer { max-height: 72vh; overflow: auto; background: #f4f4f5; border-radius: 8px; text-align: center; }
 .oly-viewer img { display: block; margin: 0 auto; max-width: 100%; max-height: 72vh; object-fit: contain; cursor: zoom-in; }
 .oly-viewer.zoomed img { max-width: none; max-height: none; cursor: zoom-out; }

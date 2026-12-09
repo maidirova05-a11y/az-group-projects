@@ -141,6 +141,13 @@
       "when": 1796833750946,
       "tag": "0019_admins_results_sites",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796834487418,
+      "tag": "0020_team_certificates_ocr",
+      "breakpoints": true
     }
   ]
 }

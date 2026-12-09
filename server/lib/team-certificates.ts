@@ -7,13 +7,14 @@
  */
 import { createHash } from 'node:crypto';
 import type { Context } from 'hono';
-import { and, asc, count, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import { db, schema } from '../db/client.js';
+import { enqueueOcr } from './cert-ocr.js';
 import { ApiFail } from './http.js';
 import { cleanFileName, hashToken, sniffReceipt } from './receipts.js';
 import {
   TEAM_CERT_MAX, TEAM_CERT_MAX_BYTES, TEAM_CERT_MAX_STORED, TEAM_CERT_MIMES, TEAM_CERT_MIN,
-  type TeamCertificateDTO, type TeamCertificatePublic, type TeamCertStatus,
+  type CertOcrStatus, type TeamCertificateDTO, type TeamCertificatePublic, type TeamCertStatus,
 } from '../../shared/schemas.js';
 
 const { teamCertificates: tc } = schema;
@@ -73,6 +74,7 @@ export async function storeDraftCertificate(file: UploadedCertificate, ipHash: s
   });
   void db().delete(tc).where(and(isNull(tc.registrationId), lt(tc.createdAt, sql`now() - make_interval(hours => ${DRAFT_TTL_HOURS})`)))
     .catch(() => {});
+  enqueueOcr(row.id);
   return { ...row, mime: row.mime as Mime };
 }
 
@@ -104,23 +106,27 @@ export async function attachCertificates(tx: Tx, registrationId: number, secret:
 
 /** Новый файл к уже отправленной анкете (замена отклонённого сертификата). */
 export async function storeRegistrationCertificate(registrationId: number, file: UploadedCertificate, ipHash: string): Promise<void> {
-  await db().transaction(async tx => {
+  const id = await db().transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock(7, ${registrationId})`);
     const list = await tx.select({ sha256: tc.sha256, status: tc.status }).from(tc).where(eq(tc.registrationId, registrationId));
     const active = list.filter(x => x.status !== 'rejected');
     if (active.length >= TEAM_CERT_MAX) throw new ApiFail(409, 'too_many_files', `Уже загружено ${TEAM_CERT_MAX} сертификатов`);
     if (list.length >= TEAM_CERT_MAX_STORED) throw new ApiFail(429, 'too_many_files', 'Загружено слишком много файлов — напишите менеджеру в WhatsApp');
     if (list.some(x => x.sha256 === file.sha256)) throw new ApiFail(409, 'duplicate', 'Этот файл уже загружен');
-    await tx.insert(tc).values({
+    const [x] = await tx.insert(tc).values({
       registrationId, draftHash: hashToken(file.secret), fileName: file.fileName, mime: file.mime, size: file.data.length,
       sha256: file.sha256, data: file.data, ipHash,
-    });
+    }).returning({ id: tc.id });
+    return x!.id;
   });
+  enqueueOcr(id);
 }
 
 const cols = {
   id: tc.id, registrationId: tc.registrationId, fileName: tc.fileName, mime: tc.mime, size: tc.size, status: tc.status,
   rejectReason: tc.rejectReason, reviewedAt: tc.reviewedAt, reviewerName: schema.admins.name, createdAt: tc.createdAt,
+  sha256: tc.sha256, ocrStatus: tc.ocrStatus, ocrDate: tc.ocrDate, ocrDates: tc.ocrDates, ocrConfidence: tc.ocrConfidence,
+  ocrText: tc.ocrText, ocrTextLayer: tc.ocrTextLayer, ocrCheckedAt: tc.ocrCheckedAt,
 };
 
 /** Сертификаты (без содержимого) для набора анкет: registrationId → список по порядку загрузки. */
@@ -129,11 +135,24 @@ export async function certificatesFor(ids: number[]): Promise<Map<number, TeamCe
   if (!ids.length) return out;
   const rows = await db().select(cols).from(tc).leftJoin(schema.admins, eq(schema.admins.id, tc.reviewedBy))
     .where(inArray(tc.registrationId, ids)).orderBy(asc(tc.createdAt), asc(tc.id));
+  // тот же файл в других анкетах (по sha256)
+  const shas = [...new Set(rows.map(r => r.sha256))];
+  const twins = new Map<string, Set<number>>();
+  if (shas.length) {
+    const same = await db().select({ sha256: tc.sha256, registrationId: tc.registrationId }).from(tc)
+      .where(and(inArray(tc.sha256, shas), isNotNull(tc.registrationId)));
+    for (const x of same) (twins.get(x.sha256) ?? twins.set(x.sha256, new Set()).get(x.sha256)!).add(x.registrationId!);
+  }
   for (const r of rows) {
     const list = out.get(r.registrationId!) ?? [];
     list.push({
       id: r.id, fileName: r.fileName, mime: r.mime as Mime, size: r.size, status: r.status as TeamCertStatus, rejectReason: r.rejectReason,
       reviewedAt: r.reviewedAt?.toISOString() ?? null, reviewedBy: r.reviewerName ?? null, createdAt: r.createdAt.toISOString(),
+      ocr: r.ocrStatus && r.ocrCheckedAt ? {
+        status: r.ocrStatus as CertOcrStatus, date: r.ocrDate, dates: r.ocrDates, confidence: r.ocrConfidence,
+        textLayer: r.ocrTextLayer, text: r.ocrText, checkedAt: r.ocrCheckedAt.toISOString(),
+      } : null,
+      duplicates: [...(twins.get(r.sha256) ?? [])].filter(x => x !== r.registrationId).sort((a, b) => a - b),
     });
     out.set(r.registrationId!, list);
   }

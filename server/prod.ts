@@ -5,6 +5,7 @@
  * Запуск: `npm start` (порт PORT, по умолчанию 3000; слушает только 127.0.0.1 — снаружи стоит nginx).
  */
 import { startAppSync } from './lib/app-sync.js';
+import { startCertOcr } from './lib/cert-ocr.js';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { serve } from '@hono/node-server';
@@ -88,4 +89,5 @@ web.notFound(c => c.text('Not found', 404));
 
 const port = Number(process.env.PORT) || 3000;
 startAppSync(); // заявки из приложения AZ Group → «Заявки» (если задан APP_DATABASE_URL)
+startCertOcr(); // автопроверка сертификатов команд (если на сервере установлен Tesseract)
 serve({ fetch: web.fetch, port, hostname: process.env.HOST || '127.0.0.1' }, () => console.log(`AZ Group: http://127.0.0.1:${port}`));

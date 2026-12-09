@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { app } from '../server/app';
+import { _testing as _ocr } from '../server/lib/cert-ocr';
 import { asEditor, asOwner, Client, db, expectJson, freshIp, schema, uniq } from './helpers';
 
 const ORIGIN = 'https://atlantia-olympiads.kz';
@@ -255,6 +256,47 @@ describe('team certificates (Atlantia robotics)', () => {
     // Удаление анкеты удаляет и сертификаты.
     expect((await owner.del(`/admin/olympiad/registrations/${id}`)).status).toBe(200);
     expect(await db().select().from(schema.teamCertificates).where(eq(schema.teamCertificates.registrationId, id))).toHaveLength(0);
+  });
+
+  it('OCR: result and duplicates in the admin card, manual re-check', async () => {
+    const texts = new Map<string, string>();
+    _ocr.setReader(async data => {
+      const t = texts.get(data.toString('latin1')) ?? '';
+      return { text: t, confidence: t ? 90 : 10, words: t ? 12 : 1, textLayer: false };
+    });
+    try {
+      const fresh = JPG(201), old = JPG(202), blurry = JPG(203);
+      texts.set(fresh.toString('latin1'), 'СЕРТИФИКАТ команда «Роботех» приняла участие в соревнованиях\nг. Астана, 14 марта 2026 г.');
+      texts.set(old.toString('latin1'), 'Сертификат қатысушысы робототехника жарысы 2022 жылғы 5 қазан Алматы');
+      const draft = draftKey();
+      const ids = [];
+      for (const f of [fresh, old, blurry]) ids.push((await expectJson(await draftUpload(draft, f), 201)).id);
+      const { id } = await expectJson(await post(robotics({ draft, certificates: ids })), 201);
+      await _ocr.idle();
+      const owner = await asOwner();
+      const card = await expectJson(await owner.get(`/admin/olympiad/registrations/${id}`), 200);
+      expect(card.certificates.map((c: { ocr: { status: string; date: string | null } }) => [c.ocr.status, c.ocr.date])).toEqual([
+        ['ok', '2026-03-14'], ['expired', '2022-10-05'], ['low_quality', null],
+      ]);
+      expect(card.certificates[0].duplicates).toEqual([]);
+
+      // Тот же файл в другой анкете — «Дубликат» в обеих карточках.
+      const d2 = draftKey();
+      const twin = await expectJson(await draftUpload(d2, fresh), 201);
+      const other = await expectJson(await post(robotics({ draft: d2, certificates: [twin.id] }), freshIp()), 201);
+      const card2 = await expectJson(await owner.get(`/admin/olympiad/registrations/${other.id}`), 200);
+      expect(card2.certificates[0].duplicates).toEqual([id]);
+      expect((await expectJson(await owner.get(`/admin/olympiad/registrations/${id}`), 200)).certificates[0].duplicates).toEqual([other.id]);
+
+      // Повторная проверка по кнопке; без OCR на сервере — 503.
+      texts.set(blurry.toString('latin1'), 'Certificate of participation Robotics Cup March 3, 2026 Astana Kazakhstan');
+      const again = await expectJson(await owner.post(`/admin/olympiad/team-certificates/${ids[2]}/ocr`, {}), 200);
+      expect(again.certificates[2].ocr).toMatchObject({ status: 'ok', date: '2026-03-03' });
+      _ocr.setReader(async () => null);
+      expect((await expectJson(await owner.post(`/admin/olympiad/team-certificates/${ids[2]}/ocr`, {}), 503)).error.code).toBe('ocr_unavailable');
+    } finally {
+      _ocr.setReader(null);
+    }
   });
 
   it('other flows ignore certificates', async () => {

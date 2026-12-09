@@ -4,10 +4,10 @@
  * Подтвердить регистрацию можно только при хотя бы одном принятом сертификате (проверяет и сервер).
  */
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, CircleCheck, Download, ExternalLink, FileText, RotateCcw, XCircle, ZoomIn, ZoomOut } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CircleCheck, Download, ExternalLink, FileText, RotateCcw, ScanText, XCircle, ZoomIn, ZoomOut } from 'lucide-react';
 import {
-  TEAM_CERT_STATUS_LABELS, teamCertificateReview,
-  type OlympiadRegistrationDTO, type TeamCertificateDTO, type TeamCertStatus,
+  CERT_MAX_AGE_YEARS, CERT_OCR_LABELS, TEAM_CERT_STATUS_LABELS, teamCertificateReview,
+  type CertOcrStatus, type OlympiadRegistrationDTO, type TeamCertificateDTO, type TeamCertStatus,
 } from '@shared/schemas';
 import { api } from '../../api';
 import { Badge, Button, Field, Modal, Textarea, useToast, type Tone } from '../../ui';
@@ -17,6 +17,37 @@ const TONES: Record<TeamCertStatus, Tone> = { pending: 'warning', approved: 'suc
 const fileUrl = (c: TeamCertificateDTO) => `/api/admin/olympiad/team-certificates/${c.id}/file`;
 const kb = (n: number) => `${Math.max(1, Math.round(n / 1024))} КБ`;
 const ZOOMS = [1, 1.5, 2, 3, 4];
+const OCR_TONES: Record<CertOcrStatus | 'duplicate', Tone> = {
+  ok: 'success', expired: 'danger', no_date: 'warning', low_quality: 'warning', bad_date: 'danger', review: 'warning', duplicate: 'danger',
+};
+const ruDate = (iso: string) => iso.split('-').reverse().join('.');
+
+/** Автопроверка (OCR): подсказка администратору, решение всё равно за ним. */
+function OcrInfo({ c, busy, onRecheck }: { c: TeamCertificateDTO; busy: boolean; onRecheck: () => void }) {
+  const o = c.ocr;
+  return (
+    <div className="oly-cert-ocr">
+      <div className="oly-cert-ocr-head">
+        <span className="muted">Автопроверка:</span>
+        {o ? <Badge tone={OCR_TONES[o.status]}>{CERT_OCR_LABELS[o.status]}</Badge> : <span className="muted">ещё не выполнена</span>}
+        {c.duplicates.length > 0 && <Badge tone={OCR_TONES.duplicate}>{CERT_OCR_LABELS.duplicate}</Badge>}
+        <Button size="sm" variant="ghost" icon={ScanText} loading={busy} disabled={busy} onClick={onRecheck} title="Распознать заново">Проверить</Button>
+      </div>
+      {o && (
+        <small className="muted">
+          {o.date ? <>Дата на сертификате: <b>{ruDate(o.date)}</b> (срок — {CERT_MAX_AGE_YEARS} года)</> : 'Дату прочитать не удалось'}
+          {o.dates.length > 1 && <> · все даты: {o.dates.map(ruDate).join(', ')}</>}
+          {o.confidence != null && <> · качество распознавания {o.confidence}%</>}
+        </small>
+      )}
+      {c.duplicates.length > 0 && <small>Этот же файл приложен к анкете №{c.duplicates.join(', №')}.</small>}
+      {o?.textLayer && <small>PDF содержит текстовый слой — возможно, это электронный оригинал, а не скан бумажного сертификата.</small>}
+      {o?.text && (
+        <details className="oly-cert-ocr-text"><summary className="muted">Распознанный текст</summary><pre>{o.text}</pre></details>
+      )}
+    </div>
+  );
+}
 
 export function certificateSummary(reg: Pick<OlympiadRegistrationDTO, 'needsCertificates' | 'certificates'>) {
   const list = reg.certificates;
@@ -53,6 +84,14 @@ export function TeamCertificates({ reg, onUpdated }: { reg: OlympiadRegistration
     } catch (e) { toast.error(e); } finally { setBusy(null); }
   };
 
+  const recheck = async (c: TeamCertificateDTO) => {
+    setBusy(`${c.id}:ocr`);
+    try {
+      onUpdated(await api.post<OlympiadRegistrationDTO>(`/admin/olympiad/team-certificates/${c.id}/ocr`, {}));
+      toast.success('Автопроверка выполнена');
+    } catch (e) { toast.error(e); } finally { setBusy(null); }
+  };
+
   const images = list.filter(c => c.mime.startsWith('image/'));
   const current = viewer == null ? null : images.find(c => c.id === viewer) ?? null;
 
@@ -78,6 +117,7 @@ export function TeamCertificates({ reg, onUpdated }: { reg: OlympiadRegistration
               <small className="muted">{c.fileName} · {kb(c.size)} · загружен {almatyExact(c.createdAt)}</small>
               {c.reviewedAt && <small className="muted">{c.status === 'approved' ? 'Принял' : 'Отклонил'}: {c.reviewedBy ?? '—'}, {almatyExact(c.reviewedAt)}</small>}
               {c.status === 'rejected' && c.rejectReason && <small>Причина: {c.rejectReason}</small>}
+              <OcrInfo c={c} busy={busy === `${c.id}:ocr`} onRecheck={() => void recheck(c)} />
               <div className="oly-cert-actions">
                 {c.mime.startsWith('image/')
                   ? <Button size="sm" variant="ghost" icon={ZoomIn} onClick={() => setViewer(c.id)}>Увеличить</Button>
@@ -120,7 +160,8 @@ function CertificateViewer({ list, current, onSelect, onClose }: { list: TeamCer
   const go = (d: number) => { const next = list[(idx + d + list.length) % list.length]; if (next) { onSelect(next.id); setZoom(0); } };
   return (
     <Modal open onClose={onClose} size="xl" title={`Сертификат: ${current.fileName}`}
-      description={`${idx + 1} из ${list.length} · ${TEAM_CERT_STATUS_LABELS[current.status]}${current.rejectReason ? ` — ${current.rejectReason}` : ''}`}
+      description={`${idx + 1} из ${list.length} · ${TEAM_CERT_STATUS_LABELS[current.status]}${current.rejectReason ? ` — ${current.rejectReason}` : ''}`
+        + (current.ocr ? ` · автопроверка: ${CERT_OCR_LABELS[current.ocr.status]}${current.ocr.date ? `, дата ${ruDate(current.ocr.date)}` : ''}` : '')}
       footer={(
         <>
           <div className="oly-zoom" role="group" aria-label="Масштаб">

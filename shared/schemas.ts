@@ -334,6 +334,29 @@ export const TEAM_CERT_STATUSES = ['pending', 'approved', 'rejected'] as const;
 export type TeamCertStatus = (typeof TEAM_CERT_STATUSES)[number];
 export const TEAM_CERT_STATUS_LABELS: Record<TeamCertStatus, string> = { pending: 'на проверке', approved: 'принят', rejected: 'отклонён' };
 
+/**
+ * Автопроверка сертификата (OCR на нашем сервере, server/lib/cert-ocr.ts) — только подсказка администратору,
+ * решение «принять / отклонить» всегда за человеком.
+ */
+export const CERT_OCR_STATUSES = ['ok', 'expired', 'no_date', 'low_quality', 'bad_date', 'review'] as const;
+export type CertOcrStatus = (typeof CERT_OCR_STATUSES)[number];
+export const CERT_OCR_LABELS: Record<CertOcrStatus | 'duplicate', string> = {
+  ok: 'Предварительно принят', expired: 'Просрочен', no_date: 'Дата не распознана', low_quality: 'Низкое качество',
+  bad_date: 'Некорректная дата', review: 'Требуется проверка', duplicate: 'Дубликат',
+};
+/** Сертификат должен быть не старше стольких лет (на день проверки). */
+export const CERT_MAX_AGE_YEARS = 2;
+export interface CertOcrDTO {
+  status: CertOcrStatus;
+  /** Дата сертификата, по которой проверен срок (ГГГГ-ММ-ДД), и все найденные даты. */
+  date: string | null; dates: string[];
+  /** Средняя уверенность распознавания, 0–100. */
+  confidence: number | null;
+  /** PDF с текстовым слоем — возможно, электронный оригинал, а не скан. */
+  textLayer: boolean;
+  text: string; checkedAt: string;
+}
+
 export const needsCertificates = (x: { site: string; track: string; offer?: string }) =>
   (CERTIFICATE_FLOWS as readonly string[]).includes(`${x.site}:${x.track}`) && x.offer !== AZGROUP_REGISTER_OFFER;
 
@@ -344,6 +367,10 @@ export interface TeamCertificatePublic { id: number; fileName: string; status: T
 export interface TeamCertificateDTO extends TeamCertificatePublic {
   mime: (typeof TEAM_CERT_MIMES)[number]; size: number;
   reviewedAt: string | null; reviewedBy: string | null;
+  /** Результат автопроверки; null — ещё не выполнена (идёт или OCR не установлен на сервере). */
+  ocr: CertOcrDTO | null;
+  /** Номера других анкет, к которым приложен этот же файл. */
+  duplicates: number[];
 }
 export const teamCertificateReview = z.object({
   status: z.enum(TEAM_CERT_STATUSES),

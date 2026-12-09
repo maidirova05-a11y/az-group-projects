@@ -332,9 +332,18 @@ export const teamCertificates = pgTable('team_certificates', {
   reviewedBy: integer('reviewed_by'),
   reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
   ipHash: text('ip_hash'),
+  /** Автопроверка (server/lib/cert-ocr.ts): null — ещё не выполнена. */
+  ocrStatus: text('ocr_status'),
+  ocrDate: date('ocr_date', { mode: 'string' }),
+  ocrDates: text('ocr_dates').array().notNull().default(sql`'{}'::text[]`),
+  ocrConfidence: integer('ocr_confidence'),
+  ocrText: text('ocr_text').notNull().default(''),
+  ocrTextLayer: boolean('ocr_text_layer').notNull().default(false),
+  ocrCheckedAt: timestamp('ocr_checked_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, t => [
   index('team_cert_reg_idx').on(t.registrationId),
+  index('team_cert_sha_idx').on(t.sha256),
   index('team_cert_draft_idx').on(t.draftHash, t.createdAt),
   index('team_cert_ip_idx').on(t.ipHash, t.createdAt),
 ]);

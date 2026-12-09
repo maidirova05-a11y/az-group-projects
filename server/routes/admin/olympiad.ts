@@ -10,6 +10,7 @@
  *  GET    /registrations/export.csv — только owner
  *  PATCH  /team-certificates/:id  (teamCertificateReview) — принять / отклонить сертификат команды → карточка анкеты
  *  GET    /team-certificates/:id/file — файл сертификата (?download=1 — скачать)
+ *  POST   /team-certificates/:id/ocr — повторить автопроверку (OCR) сейчас → карточка анкеты; 503, если OCR не установлен
  * Подтвердить анкету из CERTIFICATE_FLOWS можно только при хотя бы одном принятом сертификате (409 certificates_required).
  */
 import { Hono } from 'hono';
@@ -21,6 +22,7 @@ import { audit } from '../../lib/audit.js';
 import { requireOwner } from '../../auth/middleware.js';
 import { receiptsFor } from '../../lib/receipts.js';
 import { certificatesFor } from '../../lib/team-certificates.js';
+import { checkOne } from '../../lib/cert-ocr.js';
 import {
   OLYMPIAD_SITE_LABELS, OLYMPIAD_SITES, OLYMPIAD_STAGE_LABELS, OLYMPIAD_STAGES, OLYMPIAD_STATUSES, OLYMPIAD_TRACK_LABELS, TEAM_CERT_MIMES,
   needsCertificates, olympiadUpdate, teamCertificateReview,
@@ -201,6 +203,19 @@ r.patch('/team-certificates/:id', async c => {
   await audit(c, `certificate_${review.status}`, 'team_certificate', id, { registrationId: cert.registrationId, ...review });
   // Отклонили последний принятый сертификат у уже подтверждённой анкеты — подтверждение остаётся, но менеджер видит это в карточке.
   await db().update(t).set({ updatedAt: new Date() }).where(eq(t.id, cert.registrationId!));
+  const [row] = await db().select(cols).from(t).where(eq(t.id, cert.registrationId!)).limit(1);
+  if (!row) throw notFound('Регистрация');
+  const [dto] = await withReceipts([row]);
+  return c.json(dto);
+});
+
+r.post('/team-certificates/:id/ocr', async c => {
+  const id = idParam(c);
+  const [cert] = await db().select({ registrationId: tc.registrationId }).from(tc).where(and(eq(tc.id, id), isNotNull(tc.registrationId))).limit(1);
+  if (!cert) throw notFound('Сертификат');
+  if (process.env.OCR_DISABLED === '1' || !(await checkOne(id))) {
+    throw new ApiFail(503, 'ocr_unavailable', 'Автопроверка не установлена на сервере — см. docs/HOSTER-KZ.md, раздел «Автопроверка сертификатов»');
+  }
   const [row] = await db().select(cols).from(t).where(eq(t.id, cert.registrationId!)).limit(1);
   if (!row) throw notFound('Регистрация');
   const [dto] = await withReceipts([row]);
