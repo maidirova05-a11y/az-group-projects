@@ -52,7 +52,8 @@ describe('POST /api/olympiad/registrations', () => {
     expect(Object.keys(bad.error.fields)).toEqual(expect.arrayContaining(['consent', 'track', 'phone']));
     const dupKeys = await expectJson(await post(valid({ answers: [{ key: 'a', label: 'A', value: '1' }, { key: 'a', label: 'A', value: '2' }] })), 422);
     expect(dupKeys.error.fields['answers.1.key']).toBeTruthy();
-    await expectJson(await post(valid({ site: 'atlantia', track: 'robotics', stage: 'international' })), 201);
+    // Робототехника Atlantia — только с сертификатами команды (см. отдельный блок ниже).
+    expect((await expectJson(await post(valid({ site: 'atlantia', track: 'robotics', stage: 'international' })), 422)).error.code).toBe('certificates_required');
     await expectJson(await post(valid({ site: 'fibonacci', track: 'math' })), 201);
   });
 
@@ -153,5 +154,113 @@ describe('receipt for site registrations (/register)', () => {
     expect(item.receiptAt).toBeTruthy();
     expect(item.receipts[0]).toMatchObject({ mime: 'image/png' });
     expect(item).not.toHaveProperty('receiptTokenHash');
+  });
+});
+
+/* ── сертификаты команд по робототехнике ───────────────────────────── */
+const JPG = (seed: number) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(`jpeg-${seed}-${Math.random()}`)]);
+const PDF = Buffer.from('%PDF-1.4\n% scan\n');
+const WEBP = Buffer.concat([Buffer.from('RIFF'), Buffer.from([0, 0, 0, 0]), Buffer.from('WEBPVP8 ')]);
+const draftKey = () => uniq('draft-secret-key').replace(/[^\w-]/g, '');
+
+async function draftUpload(draft: string, file: Buffer, name = 'cert.jpg', ip = freshIp()) {
+  const form = new FormData();
+  form.set('draft', draft);
+  form.set('file', new Blob([new Uint8Array(file)]), name);
+  return app.request('/api/olympiad/team-certificates', { method: 'POST', body: form, headers: { Origin: ORIGIN, 'X-Forwarded-For': ip } });
+}
+const robotics = (over: Record<string, unknown> = {}) => valid({ track: 'robotics', offer: 'atlantia-robotics-republic-draft', ...over });
+
+describe('team certificates (Atlantia robotics)', () => {
+  it('draft: 1–5 files, only JPG/PNG/PDF, no duplicates, delete, then attach on submit', async () => {
+    const draft = draftKey();
+    expect((await expectJson(await draftUpload(draft, WEBP, 'a.webp'), 422)).error.code).toBe('bad_format');
+    expect((await expectJson(await draftUpload(draft, Buffer.from('hello'), 'a.jpg'), 422)).error.code).toBe('bad_format');
+    const first = JPG(1);
+    const a = await expectJson(await draftUpload(draft, first, 'Сертификат 2025.jpg'), 201);
+    expect(a).toMatchObject({ mime: 'image/jpeg', fileName: 'Сертификат 2025.jpg' });
+    expect((await expectJson(await draftUpload(draft, first), 409)).error.code).toBe('duplicate');
+    const b = await expectJson(await draftUpload(draft, PDF, 'скан.pdf'), 201);
+    const others = [];
+    for (let i = 0; i < 3; i++) others.push(await expectJson(await draftUpload(draft, JPG(10 + i)), 201));
+    expect((await expectJson(await draftUpload(draft, JPG(99)), 409)).error.code).toBe('too_many_files');
+
+    // Удалить чужим черновиком нельзя, своим — можно.
+    const del = (id: number, d: string) => app.request(`/api/olympiad/team-certificates/${id}/delete`, {
+      method: 'POST', body: JSON.stringify({ draft: d }), headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
+    });
+    expect((await del(others[2].id, draftKey())).status).toBe(404);
+    expect((await del(others[2].id, draft)).status).toBe(200);
+
+    // Без сертификатов и с чужими номерами анкета не принимается.
+    expect((await expectJson(await post(robotics()), 422)).error.code).toBe('certificates_required');
+    expect((await expectJson(await post(robotics({ draft: draftKey(), certificates: [a.id] })), 422)).error.code).toBe('certificates_missing');
+    expect((await expectJson(await post(robotics({ draft, certificates: [a.id, others[2].id] })), 422)).error.code).toBe('certificates_missing');
+
+    const ip = freshIp();
+    const body = robotics({ draft, certificates: [a.id, b.id, others[0].id] });
+    const reg = await expectJson(await post(body, ip), 201);
+    // Повторная отправка той же анкеты (двойной клик) — тот же номер, сертификаты на месте.
+    expect((await expectJson(await post(body, ip), 201)).id).toBe(reg.id);
+    const attached = await db().select().from(schema.teamCertificates).where(eq(schema.teamCertificates.registrationId, reg.id));
+    expect(attached.map(x => x.id).sort()).toEqual([a.id, b.id, others[0].id].sort());
+    // Неиспользованный черновик остался непривязанным; привязанные из черновика не удалить.
+    const loose = await db().select().from(schema.teamCertificates).where(eq(schema.teamCertificates.id, others[1].id));
+    expect(loose[0].registrationId).toBeNull();
+    expect((await del(a.id, draft)).status).toBe(404);
+  });
+
+  it('admin: sees certificates, confirm needs an approved one, reject reason reaches the curator, curator uploads a replacement', async () => {
+    const draft = draftKey();
+    const c1 = await expectJson(await draftUpload(draft, JPG(1)), 201);
+    const c2 = await expectJson(await draftUpload(draft, PDF, 'скан.pdf'), 201);
+    const { id, token } = await expectJson(await post(robotics({ draft, certificates: [c1.id, c2.id] })), 201);
+    const owner = await asOwner();
+    const card = await expectJson(await owner.get(`/admin/olympiad/registrations/${id}`), 200);
+    expect(card.needsCertificates).toBe(true);
+    expect(card.certificates.map((x: { id: number; status: string }) => [x.id, x.status])).toEqual([[c1.id, 'pending'], [c2.id, 'pending']]);
+
+    const file = await owner.get(`/admin/olympiad/team-certificates/${c1.id}/file`);
+    expect(file.status).toBe(200);
+    expect(file.headers.get('content-type')).toBe('image/jpeg');
+    expect(file.headers.get('x-content-type-options')).toBe('nosniff');
+    expect((await new Client().get(`/admin/olympiad/team-certificates/${c1.id}/file`)).status).toBe(401);
+
+    expect((await expectJson(await owner.patch(`/admin/olympiad/registrations/${id}`, { status: 'confirmed' }), 409)).error.code).toBe('certificates_required');
+    expect((await owner.patch(`/admin/olympiad/team-certificates/${c1.id}`, { status: 'rejected' })).status).toBe(422);
+    const rejected = await expectJson(await owner.patch(`/admin/olympiad/team-certificates/${c1.id}`, { status: 'rejected', rejectReason: 'Сертификат 2022 года' }), 200);
+    expect(rejected.certificates[0]).toMatchObject({ status: 'rejected', rejectReason: 'Сертификат 2022 года' });
+    expect(rejected.certificates[0].reviewedBy).toBeTruthy();
+
+    const statusRes = await app.request(`/api/olympiad/registrations/${id}/status`, { method: 'POST', body: JSON.stringify({ token }), headers: { 'Content-Type': 'application/json', Origin: ORIGIN } });
+    const st = await expectJson(statusRes, 200);
+    expect(st.certificates).toEqual([
+      expect.objectContaining({ id: c1.id, status: 'rejected', rejectReason: 'Сертификат 2022 года' }),
+      expect.objectContaining({ id: c2.id, status: 'pending', rejectReason: '' }),
+    ]);
+
+    // Замена: новый файл к отправленной анкете по токену; тот же файл повторно — 409.
+    const more = (f: Buffer, t = token) => upload(id, t, f, 'new.jpg', `/api/olympiad/registrations/${id}/team-certificates`);
+    expect((await more(JPG(5), 'wrong-token-wrong-token')).status).toBe(403);
+    const after = await expectJson(await more(JPG(5)), 200);
+    expect(after.certificates).toHaveLength(3);
+    expect((await more(PDF)).status).toBe(409);
+
+    const approved = await expectJson(await owner.patch(`/admin/olympiad/team-certificates/${c2.id}`, { status: 'approved' }), 200);
+    expect(approved.certificates.find((x: { id: number }) => x.id === c2.id).status).toBe('approved');
+    expect((await expectJson(await owner.patch(`/admin/olympiad/registrations/${id}`, { status: 'confirmed' }), 200)).status).toBe('confirmed');
+    const log = await db().select().from(schema.auditLog).where(and(eq(schema.auditLog.entity, 'team_certificate'), eq(schema.auditLog.entityId, String(c2.id))));
+    expect(log.map(x => x.action)).toContain('certificate_approved');
+
+    // Удаление анкеты удаляет и сертификаты.
+    expect((await owner.del(`/admin/olympiad/registrations/${id}`)).status).toBe(200);
+    expect(await db().select().from(schema.teamCertificates).where(eq(schema.teamCertificates.registrationId, id))).toHaveLength(0);
+  });
+
+  it('other flows ignore certificates', async () => {
+    const reg = await expectJson(await post(valid()), 201);
+    const owner = await asOwner();
+    const card = await expectJson(await owner.get(`/admin/olympiad/registrations/${reg.id}`), 200);
+    expect(card).toMatchObject({ needsCertificates: false, certificates: [] });
   });
 });

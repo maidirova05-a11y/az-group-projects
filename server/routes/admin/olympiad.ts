@@ -8,23 +8,29 @@
  *  PATCH  /registrations/:id   (olympiadUpdate)
  *  DELETE /registrations/:id   (вместе с чеками)
  *  GET    /registrations/export.csv — только owner
+ *  PATCH  /team-certificates/:id  (teamCertificateReview) — принять / отклонить сертификат команды → карточка анкеты
+ *  GET    /team-certificates/:id/file — файл сертификата (?download=1 — скачать)
+ * Подтвердить анкету из CERTIFICATE_FLOWS можно только при хотя бы одном принятом сертификате (409 certificates_required).
  */
 import { Hono } from 'hono';
-import { and, count, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, isNotNull, or, sql, type SQL } from 'drizzle-orm';
 import type { AppEnv } from '../../types.js';
 import { db, schema } from '../../db/client.js';
 import { ApiFail, body, idParam, notFound } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
 import { requireOwner } from '../../auth/middleware.js';
 import { receiptsFor } from '../../lib/receipts.js';
+import { certificatesFor } from '../../lib/team-certificates.js';
 import {
-  OLYMPIAD_SITE_LABELS, OLYMPIAD_SITES, OLYMPIAD_STAGE_LABELS, OLYMPIAD_STAGES, OLYMPIAD_STATUSES, OLYMPIAD_TRACK_LABELS, olympiadUpdate,
+  OLYMPIAD_SITE_LABELS, OLYMPIAD_SITES, OLYMPIAD_STAGE_LABELS, OLYMPIAD_STAGES, OLYMPIAD_STATUSES, OLYMPIAD_TRACK_LABELS, TEAM_CERT_MIMES,
+  needsCertificates, olympiadUpdate, teamCertificateReview,
   type OlympiadRegistrationDTO, type OlympiadSite, type OlympiadStage, type OlympiadStatus, type OlympiadTrack, type ReceiptDTO,
+  type TeamCertificateDTO,
 } from '../../../shared/schemas.js';
 import { LANGS, type Lang } from '../../../shared/i18n.js';
 import { csvCell, leadSource } from './leads.js';
 
-const { olympiadRegistrations: t } = schema;
+const { olympiadRegistrations: t, teamCertificates: tc } = schema;
 const r = new Hono<AppEnv>();
 
 const cols = {
@@ -35,7 +41,7 @@ const cols = {
 };
 type Row = Omit<typeof t.$inferSelect, 'ipHash' | 'tokenHash'>;
 
-const toDTO = (x: Row, receipts: ReceiptDTO[] = []): OlympiadRegistrationDTO => ({
+const toDTO = (x: Row, receipts: ReceiptDTO[] = [], certificates: TeamCertificateDTO[] = []): OlympiadRegistrationDTO => ({
   ...x,
   site: x.site as OlympiadSite, track: x.track as OlympiadTrack, stage: x.stage as OlympiadStage, status: x.status as OlympiadStatus,
   lang: (LANGS as readonly string[]).includes(x.lang ?? '') ? (x.lang as Lang) : null,
@@ -45,6 +51,8 @@ const toDTO = (x: Row, receipts: ReceiptDTO[] = []): OlympiadRegistrationDTO => 
   confirmedAt: x.confirmedAt?.toISOString() ?? null,
   createdAt: x.createdAt.toISOString(), updatedAt: x.updatedAt.toISOString(),
   receipts,
+  needsCertificates: needsCertificates(x),
+  certificates,
 });
 
 const oneOf = <T extends string>(v: string | undefined, list: readonly T[], code: string): T | undefined => {
@@ -79,8 +87,9 @@ const posInt = (v: string | undefined, def: number, max = Number.MAX_SAFE_INTEGE
 };
 
 const withReceipts = async (rows: Row[]) => {
-  const map = await receiptsFor('olympiad', rows.map(x => x.id));
-  return rows.map(x => toDTO(x, map.get(x.id)));
+  const ids = rows.map(x => x.id);
+  const [map, certs] = await Promise.all([receiptsFor('olympiad', ids), certificatesFor(ids)]);
+  return rows.map(x => toDTO(x, map.get(x.id), certs.get(x.id)));
 };
 
 r.get('/registrations', async c => {
@@ -112,7 +121,8 @@ r.get('/registrations/export.csv', requireOwner, async c => {
   const keys = new Map<string, string>();
   for (const x of rows) for (const a of x.answers) if (!keys.has(a.key)) keys.set(a.key, a.label);
   const header = ['id', 'дата', 'олимпиада', 'направление', 'этап', 'дата олимпиады', 'участник', 'телефон', 'e-mail', ...keys.values(),
-    'оферта', 'язык', 'источник', 'статус', 'чек загружен', 'оплата подтверждена', 'заметка'];
+    'оферта', 'язык', 'источник', 'статус', 'чек загружен', 'оплата подтверждена', 'сертификаты (принято / загружено)', 'заметка'];
+  const certs = await certificatesFor(rows.map(x => x.id));
   const lines = [header.map(csvCell).join(';')];
   for (const x of rows) {
     const byKey = new Map(x.answers.map(a => [a.key, a.value]));
@@ -121,7 +131,9 @@ r.get('/registrations/export.csv', requireOwner, async c => {
       OLYMPIAD_TRACK_LABELS[x.track as OlympiadTrack] ?? x.track, OLYMPIAD_STAGE_LABELS[x.stage as OlympiadStage] ?? x.stage,
       x.olympiadDate, x.participantName, x.phone, x.email, ...[...keys.keys()].map(k => byKey.get(k) ?? ''),
       x.offer, x.lang, leadSource({ utm: x.utm ?? null, referrer: x.referrer }), OLYMPIAD_STATUS_RU[x.status as OlympiadStatus] ?? x.status,
-      x.receiptAt ? almaty.format(x.receiptAt) : '', x.confirmedAt ? almaty.format(x.confirmedAt) : '', x.note,
+      x.receiptAt ? almaty.format(x.receiptAt) : '', x.confirmedAt ? almaty.format(x.confirmedAt) : '',
+      needsCertificates(x) ? `${(certs.get(x.id) ?? []).filter(y => y.status === 'approved').length} / ${(certs.get(x.id) ?? []).length}` : '',
+      x.note,
     ].map(csvCell).join(';'));
   }
   return c.body('﻿' + lines.join('\r\n') + '\r\n', 200, {
@@ -143,7 +155,15 @@ r.patch('/registrations/:id', async c => {
   const id = idParam(c);
   const patch = await body(c, olympiadUpdate);
   const set: Partial<typeof t.$inferInsert> = { ...patch, updatedAt: new Date() };
-  if (patch.status === 'confirmed') set.confirmedAt = new Date();
+  if (patch.status === 'confirmed') {
+    const [cur] = await db().select({ site: t.site, track: t.track, offer: t.offer }).from(t).where(eq(t.id, id)).limit(1);
+    if (!cur) throw notFound('Регистрация');
+    if (needsCertificates(cur)) {
+      const [{ n }] = await db().select({ n: count() }).from(tc).where(and(eq(tc.registrationId, id), eq(tc.status, 'approved')));
+      if (!n) throw new ApiFail(409, 'certificates_required', 'Сначала примите хотя бы один сертификат команды');
+    }
+    set.confirmedAt = new Date();
+  }
   else if (patch.status) set.confirmedAt = null;
   if (patch.status && patch.status !== 'rejected' && patch.rejectReason === undefined) set.rejectReason = '';
   const [row] = await db().update(t).set(set).where(eq(t.id, id)).returning(cols);
@@ -158,11 +178,49 @@ r.delete('/registrations/:id', async c => {
   const row = await db().transaction(async tx => {
     const [x] = await tx.delete(t).where(eq(t.id, id)).returning({ id: t.id });
     if (x) await tx.delete(schema.receipts).where(and(eq(schema.receipts.ownerKind, 'olympiad'), eq(schema.receipts.ownerId, id)));
+    if (x) await tx.delete(tc).where(eq(tc.registrationId, id));
     return x;
   });
   if (!row) throw notFound('Регистрация');
   await audit(c, 'delete', 'olympiad_registration', id);
   return c.json({ ok: true });
+});
+
+/* ── сертификаты команд ───────────────────────────────────────────── */
+r.patch('/team-certificates/:id', async c => {
+  const id = idParam(c);
+  const review = await body(c, teamCertificateReview);
+  const admin = c.get('admin');
+  const [cert] = await db().update(tc).set({
+    status: review.status,
+    rejectReason: review.status === 'rejected' ? (review.rejectReason ?? '') : '',
+    reviewedBy: review.status === 'pending' ? null : admin.id,
+    reviewedAt: review.status === 'pending' ? null : new Date(),
+  }).where(and(eq(tc.id, id), isNotNull(tc.registrationId))).returning({ registrationId: tc.registrationId });
+  if (!cert) throw notFound('Сертификат');
+  await audit(c, `certificate_${review.status}`, 'team_certificate', id, { registrationId: cert.registrationId, ...review });
+  // Отклонили последний принятый сертификат у уже подтверждённой анкеты — подтверждение остаётся, но менеджер видит это в карточке.
+  await db().update(t).set({ updatedAt: new Date() }).where(eq(t.id, cert.registrationId!));
+  const [row] = await db().select(cols).from(t).where(eq(t.id, cert.registrationId!)).limit(1);
+  if (!row) throw notFound('Регистрация');
+  const [dto] = await withReceipts([row]);
+  return c.json(dto);
+});
+
+r.get('/team-certificates/:id/file', async c => {
+  const id = idParam(c);
+  const [row] = await db().select().from(tc).where(and(eq(tc.id, id), isNotNull(tc.registrationId))).limit(1);
+  if (!row || !(TEAM_CERT_MIMES as readonly string[]).includes(row.mime)) throw notFound('Сертификат');
+  const disposition = c.req.query('download') ? 'attachment' : 'inline';
+  const headers: Record<string, string> = {
+    'Content-Type': row.mime,
+    'Content-Length': String(row.data.length),
+    'Content-Disposition': `${disposition}; filename="certificate-${row.id}.${row.fileName.split('.').pop()}"; filename*=UTF-8''${encodeURIComponent(row.fileName)}`,
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, no-store',
+  };
+  if (row.mime.startsWith('image/')) headers['Content-Security-Policy'] = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox";
+  return c.body(new Uint8Array(row.data), 200, headers);
 });
 
 export default r;

@@ -56,9 +56,9 @@ const requestLog = createMiddleware<AppEnv>(async (c, next) => {
 app.use('*', requestLog);
 app.use('*', secureHeaders());
 /** Загрузка чека об оплате (multipart с файлом) — единственные запросы больше MAX_BODY_BYTES. */
-export const RECEIPT_UPLOAD_PATH = /^\/api\/(olympiad\/)?registrations\/\d+\/receipt$/;
+export const RECEIPT_UPLOAD_PATH = /^\/api\/((olympiad\/)?registrations\/\d+\/receipt|olympiad\/(registrations\/\d+\/)?team-certificates)$/;
 const jsonLimit = bodyLimit({ maxSize: MAX_BODY_BYTES, onError: () => { throw new ApiFail(413, 'payload_too_large', 'Слишком большой запрос'); } });
-const uploadLimit = bodyLimit({ maxSize: RECEIPT_MAX_BYTES + 16 * 1024, onError: () => { throw new ApiFail(413, 'file_too_large', 'Файл больше 900 КБ — сделайте снимок экрана чека или сохраните PDF'); } });
+const uploadLimit = bodyLimit({ maxSize: RECEIPT_MAX_BYTES + 16 * 1024, onError: () => { throw new ApiFail(413, 'file_too_large', 'Файл больше 900 КБ — уменьшите фото или сохраните PDF меньшего размера'); } });
 app.use('*', (c, next) => (RECEIPT_UPLOAD_PATH.test(c.req.path) ? uploadLimit(c, next) : jsonLimit(c, next)));
 // До requireAdmin и маршрутов: заголовок ставится и на ответы-ошибки.
 app.use('/admin/*', noStore);

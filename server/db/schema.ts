@@ -308,3 +308,31 @@ export const receipts = pgTable('receipts', {
   data: bytea('data').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, t => [index('receipts_owner_idx').on(t.ownerKind, t.ownerId)]);
+
+/**
+ * Сертификаты команд по робототехнике (фото или скан бумажного сертификата об участии в соревнованиях).
+ * Куратор загружает их до отправки анкеты: файл привязан к черновику (draft_hash — sha256 секрета браузера),
+ * при отправке анкеты получает registration_id. Непривязанные черновики старше суток удаляются.
+ * Решение по каждому файлу принимает администратор (status, reject_reason — его видит куратор).
+ */
+export const teamCertificates = pgTable('team_certificates', {
+  id: serial('id').primaryKey(),
+  registrationId: integer('registration_id'),
+  draftHash: text('draft_hash').notNull(),
+  fileName: text('file_name').notNull(),
+  mime: text('mime').notNull(),
+  size: integer('size').notNull(),
+  /** sha256 содержимого: тот же файл дважды к одной анкете не загрузить. */
+  sha256: text('sha256').notNull(),
+  data: bytea('data').notNull(),
+  status: text('status').notNull().default('pending'),
+  rejectReason: text('reject_reason').notNull().default(''),
+  reviewedBy: integer('reviewed_by'),
+  reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+  ipHash: text('ip_hash'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  index('team_cert_reg_idx').on(t.registrationId),
+  index('team_cert_draft_idx').on(t.draftHash, t.createdAt),
+  index('team_cert_ip_idx').on(t.ipHash, t.createdAt),
+]);

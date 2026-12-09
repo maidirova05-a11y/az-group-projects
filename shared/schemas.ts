@@ -293,6 +293,10 @@ export const olympiadInput = z.object({
   referrer: z.string().max(2000).optional(),
   utm: leadUtm.optional(),
   website: z.string().max(500).optional(),
+  /** Секрет черновика, под которым браузер загрузил сертификаты команды (POST /api/olympiad/team-certificates). */
+  draft: z.string().regex(/^[\w-]{16,100}$/, 'Некорректный черновик').optional(),
+  /** Номера загруженных сертификатов команды (только для анкет из CERTIFICATE_FLOWS). */
+  certificates: z.array(z.number().int().positive()).max(5, 'Не больше 5 сертификатов').optional(),
 }).superRefine((v, ctx) => {
   const tracks: readonly string[] = OLYMPIAD_TRACKS[v.site];
   if (!tracks.includes(v.track)) ctx.addIssue({ code: 'custom', path: ['track'], message: 'Неизвестное направление' });
@@ -306,7 +310,48 @@ export type OlympiadInput = z.infer<typeof olympiadInput>;
 /** Ответ POST /api/olympiad/registrations. token — секрет для загрузки чека и проверки статуса (хранится в браузере). */
 export interface OlympiadCreated { ok: true; id: number; token: string }
 /** Ответ POST /api/olympiad/registrations/:id/status (и после загрузки чека). */
-export interface OlympiadPublicStatus { id: number; site: OlympiadSite; track: OlympiadTrack; stage: OlympiadStage; status: OlympiadStatus; receipts: number; rejectReason: string }
+export interface OlympiadPublicStatus {
+  id: number; site: OlympiadSite; track: OlympiadTrack; stage: OlympiadStage; status: OlympiadStatus; receipts: number; rejectReason: string;
+  /** Сертификаты команды (только у анкет, где они нужны): что решил администратор по каждому. */
+  certificates?: TeamCertificatePublic[];
+}
+
+// ---------- Сертификаты команд по робототехнике ----------
+/**
+ * Анкеты, к которым куратор обязан приложить сертификаты об участии в соревнованиях (1–5 файлов):
+ * сайт:направление. Анкеты с формы azgroup.kz/register (offer = AZGROUP_REGISTER_OFFER) сертификатов не просят.
+ */
+export const CERTIFICATE_FLOWS = ['atlantia:robotics'] as const;
+export const TEAM_CERT_MIN = 1;
+export const TEAM_CERT_MAX = 5;
+/** Сколько файлов всего (вместе с отклонёнными и заменёнными) может быть у одной анкеты. */
+export const TEAM_CERT_MAX_STORED = 12;
+/** Только фото или скан бумажного сертификата: JPG/PNG или PDF (тип — по содержимому файла). */
+export const TEAM_CERT_MIMES = ['image/jpeg', 'image/png', 'application/pdf'] as const;
+export const TEAM_CERT_MAX_BYTES = RECEIPT_MAX_BYTES;
+/** pending — ждёт проверки администратором, approved — принят, rejected — отклонён (причину видит куратор). */
+export const TEAM_CERT_STATUSES = ['pending', 'approved', 'rejected'] as const;
+export type TeamCertStatus = (typeof TEAM_CERT_STATUSES)[number];
+export const TEAM_CERT_STATUS_LABELS: Record<TeamCertStatus, string> = { pending: 'на проверке', approved: 'принят', rejected: 'отклонён' };
+
+export const needsCertificates = (x: { site: string; track: string; offer?: string }) =>
+  (CERTIFICATE_FLOWS as readonly string[]).includes(`${x.site}:${x.track}`) && x.offer !== AZGROUP_REGISTER_OFFER;
+
+/** Ответ на загрузку черновика сертификата (до отправки анкеты). */
+export interface TeamCertificateDraft { id: number; fileName: string; mime: (typeof TEAM_CERT_MIMES)[number]; size: number }
+/** Что видит куратор после отправки анкеты. */
+export interface TeamCertificatePublic { id: number; fileName: string; status: TeamCertStatus; rejectReason: string; createdAt: string }
+export interface TeamCertificateDTO extends TeamCertificatePublic {
+  mime: (typeof TEAM_CERT_MIMES)[number]; size: number;
+  reviewedAt: string | null; reviewedBy: string | null;
+}
+export const teamCertificateReview = z.object({
+  status: z.enum(TEAM_CERT_STATUSES),
+  /** Причина отклонения — её увидит куратор на сайте олимпиады. */
+  rejectReason: text(500, 'Причина').optional(),
+}).superRefine((v, ctx) => {
+  if (v.status === 'rejected' && !v.rejectReason) ctx.addIssue({ code: 'custom', path: ['rejectReason'], message: 'Укажите причину отклонения' });
+});
 
 export const olympiadUpdate = z.object({
   status: z.enum(OLYMPIAD_STATUSES).optional(),
@@ -322,6 +367,8 @@ export interface OlympiadRegistrationDTO {
   offer: string; offerAcceptedAt: string; lang: Lang | null; referrer: string | null; utm: LeadUtm | null;
   status: OlympiadStatus; rejectReason: string; note: string; olympiadDate: string;
   receiptAt: string | null; confirmedAt: string | null; receipts: ReceiptDTO[];
+  /** Нужны ли сертификаты команды (робототехника Atlantia с сайта олимпиады) и какие загружены. */
+  needsCertificates: boolean; certificates: TeamCertificateDTO[];
   createdAt: string; updatedAt: string;
 }
 
