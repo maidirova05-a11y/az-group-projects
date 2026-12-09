@@ -255,28 +255,26 @@ function ScoreRange({ min, max, from, to, onApply }: { min: number | null; max: 
 }
 
 function ResultDrawer({ r, label, onClose }: { r: ResultDTO; label: string; onClose: () => void }) {
-  const rows: [string, ReactNode][] = [
-    ['Проект', label],
-    ['Олимпиада', olympiadLabel(r)],
-    ['Дата проведения', ruDate(r.date)],
-    ['Место проведения', r.venue || '—'],
-    ['ID участника', r.code || '—'],
-    ['ФИО', r.name],
+  // Проект, дата и место олимпиады — уже в заголовке карточки; здесь только данные участника, в две колонки.
+  const rows: [string, ReactNode, boolean?][] = [
     ...(r.subject !== undefined ? [['Предмет', subjectLabel(r.subject)] as [string, ReactNode]] : []),
     ['Класс', r.grade || '—'],
-    ['Школа', r.school || '—'],
     ['Город', r.city || '—'],
-    ['Язык выполнения', langLabel(r.lang)],
-    ['Балл', <b key="s">{r.score}</b>],
-    ...(r.final !== undefined ? [['Мировой финал', r.final ? 'прошёл (балл выше порога)' : 'не прошёл'] as [string, ReactNode]] : []),
-    ['Почта родителя', r.emails.length ? r.emails.map(e => <div key={e}><a href={`mailto:${e}`}>{e}</a></div>) : '—'],
-    ['Результаты опубликованы', r.publishedAt ? almatyExact(r.publishedAt) : 'нет данных (загружены до появления этой отметки)'],
+    ['Язык', langLabel(r.lang)],
+    ['ID участника', r.code || '—'],
+    ['Школа', r.school || '—', true],
+    ['Почта родителя', r.emails.length ? r.emails.map(e => <div key={e}><a href={`mailto:${e}`}>{e}</a></div>) : '—', true],
+    ['Опубликовано', r.publishedAt ? almatyExact(r.publishedAt) : 'нет данных', true],
   ];
   return (
     <Drawer open onClose={onClose} title={r.name} description={`${label} · ${olympiadLabel(r)}`}
       footer={<Button variant="ghost" onClick={onClose}>Закрыть</Button>}>
+      <div className="res-score">
+        <b>{r.score}</b><span>балл</span>
+        {r.final !== undefined && <Badge tone={r.final ? 'success' : 'neutral'}>{r.final ? 'Прошёл в мировой финал' : 'Не прошёл в финал'}</Badge>}
+      </div>
       <dl className="oly-meta res-meta">
-        {rows.map(([k, v]) => <div key={k} className="wide"><dt>{k}</dt><dd>{v}</dd></div>)}
+        {rows.map(([k, v, wide]) => <div key={k} className={wide ? 'wide' : undefined}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
     </Drawer>
   );
