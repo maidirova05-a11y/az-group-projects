@@ -14,7 +14,7 @@
  * загружается через /api/olympiad/registrations/:id/receipt (ответ содержит receiptUrl).
  */
 import { Hono } from 'hono';
-import { and, count, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { AppEnv } from '../types.js';
 import { db, schema } from '../db/client.js';
 import { ApiFail, assertJson, body, idParam } from '../lib/http.js';
@@ -22,11 +22,11 @@ import { clientIp, hashIp } from '../lib/ratelimit.js';
 import { AZGROUP_REGISTER_OFFER, registrationInput, type OlympiadSite, type OlympiadStage, type OlympiadTrack, type RegistrationCreated } from '../../shared/schemas.js';
 import { hashToken, newToken, readReceiptUpload, storeReceipt, tokenMatches } from '../lib/receipts.js';
 import { saveOlympiadRegistration } from './olympiad.js';
+import { REG_WINDOW_MINUTES, saveRegistration } from '../lib/registration-store.js';
 import { cleanReferrer, cleanUtm, line, multiline, parseLeadLang } from './leads.js';
 
-export const REG_LIMIT = 20;
-const WINDOW_MINUTES = 10;
-const DEDUPE_MINUTES = 10;
+export { REG_LIMIT } from '../lib/registration-store.js';
+const WINDOW_MINUTES = REG_WINDOW_MINUTES;
 
 /** Сегодня по Астане (YYYY-MM-DD) — с этой даты событие считается прошедшим. */
 const todayAlmaty = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Almaty', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -134,29 +134,7 @@ r.post('/', async c => {
     } satisfies RegistrationCreated, 201);
   }
 
-  const result = await db().transaction(async tx => {
-    // Замок по IP (лимит) и по телефону (дубли с разных адресов) — порядок всегда IP → телефон.
-    await tx.execute(sql`select pg_advisory_xact_lock(2, hashtext(${ipHash}))`);
-    const [{ n }] = await tx.select({ n: count() }).from(schema.registrations).where(and(
-      eq(schema.registrations.ipHash, ipHash),
-      gt(schema.registrations.createdAt, sql`now() - make_interval(mins => ${WINDOW_MINUTES})`),
-    ));
-    if (n >= REG_LIMIT) return null;
-    await tx.execute(sql`select pg_advisory_xact_lock(3, hashtext(${reg.phone}))`);
-    const [dup] = await tx.select({ id: schema.registrations.id }).from(schema.registrations).where(and(
-      eq(schema.registrations.phone, reg.phone),
-      eq(schema.registrations.participantName, reg.participantName),
-      eq(schema.registrations.programId, reg.programId),
-      reg.eventId == null ? isNull(schema.registrations.eventId) : eq(schema.registrations.eventId, reg.eventId),
-      gt(schema.registrations.createdAt, sql`now() - make_interval(mins => ${DEDUPE_MINUTES})`),
-    )).limit(1);
-    if (dup) {
-      await tx.update(schema.registrations).set({ receiptTokenHash: hashToken(receiptToken) }).where(eq(schema.registrations.id, dup.id));
-      return dup.id;
-    }
-    const [row] = await tx.insert(schema.registrations).values({ ...reg, ipHash, receiptTokenHash: hashToken(receiptToken) }).returning({ id: schema.registrations.id });
-    return row.id;
-  });
+  const result = await saveRegistration(reg, hashToken(receiptToken), ipHash);
   if (result == null) throw new ApiFail(429, 'rate_limited', 'Слишком много регистраций, попробуйте позже', undefined, WINDOW_MINUTES * 60);
 
   return c.json({ ok: true, id: result, amount: reg.amount, paymentUrl, receiptToken, receiptUrl: `/api/registrations/${result}/receipt` } satisfies RegistrationCreated, 201);

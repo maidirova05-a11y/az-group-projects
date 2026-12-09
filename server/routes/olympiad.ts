@@ -1,5 +1,6 @@
 /**
  * Регистрации на олимпиады с сайтов atlantia-olympiads.kz и fibonacci-olympiads.kz и на конгресс ITECX (itecx.kz).
+ * Анкеты ITECX принимаются здесь же (тот же формат и CORS), но сохраняются в раздел «Регистрации» — см. routes/itecx.ts.
  * Анкета и оферта — на сайте олимпиады (assets/register.js), сюда приходят ответы; запросы кросс-доменные (CORS).
  *
  *  POST /api/olympiad/registrations              (olympiadInput, JSON) → 201 { ok, id, token }
@@ -22,6 +23,7 @@ import {
   olympiadInput, type OlympiadCreated, type OlympiadPublicStatus, type OlympiadSite, type OlympiadStage, type OlympiadStatus, type OlympiadTrack,
 } from '../../shared/schemas.js';
 import { cleanReferrer, cleanUtm, line, multiline, parseLeadLang } from './leads.js';
+import { saveItecxRegistration } from './itecx.js';
 
 export const OLYMPIAD_LIMIT = 20;
 const WINDOW_MINUTES = 10;
@@ -66,6 +68,12 @@ r.post('/registrations', async c => {
   if (!reg.participantName) throw new ApiFail(422, 'validation', 'Проверьте поля формы', { participantName: 'ФИО участника: обязательно' });
 
   const token = newToken();
+  if (reg.site === 'itecx') {
+    // ITECX — не олимпиада: анкета идёт в раздел «Регистрации» (routes/itecx.ts).
+    const itecxId = await saveItecxRegistration(reg, hashToken(token), hashIp(clientIp(c)));
+    if (itecxId == null) throw new ApiFail(429, 'rate_limited', 'Слишком много регистраций, попробуйте позже', undefined, WINDOW_MINUTES * 60);
+    return c.json({ ok: true, id: itecxId, token } satisfies OlympiadCreated, 201);
+  }
   const id = await saveOlympiadRegistration(date ? { ...reg, olympiadDate: line(date).slice(0, 200) } : reg, hashToken(token), hashIp(clientIp(c)));
   if (id == null) throw new ApiFail(429, 'rate_limited', 'Слишком много регистраций, попробуйте позже', undefined, WINDOW_MINUTES * 60);
   return c.json({ ok: true, id, token } satisfies OlympiadCreated, 201);
