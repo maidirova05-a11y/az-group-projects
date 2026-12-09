@@ -29,6 +29,7 @@ import {
   toPublicCertificate,
 } from '../lib/team-certificates.js';
 import {
+  CONSENT_LEGACY, PD_CONSENT_VERSION,
   needsCertificates, olympiadInput, type OlympiadCreated, type OlympiadPublicStatus, type OlympiadSite, type OlympiadStage, type OlympiadStatus,
   type OlympiadTrack, type TeamCertificateDraft,
 } from '../../shared/schemas.js';
@@ -72,6 +73,10 @@ r.post('/registrations', async c => {
     lang: parseLeadLang(input.lang),
     referrer: cleanReferrer(input.referrer, c.req.header('host')),
     utm: cleanUtm(input.utm),
+    // Старая форма (одна галочка «оферта + согласие») не присылает pdConsent — помечаем, какой текст был принят.
+    consentVersion: input.pdConsent ? PD_CONSENT_VERSION : CONSENT_LEGACY,
+    consentAt: new Date(),
+    crossBorderConsent: input.crossBorder === true,
   };
   const date = answerValue(reg.answers, 'olympiad_date');
   if (!reg.participantName) throw new ApiFail(422, 'validation', 'Проверьте поля формы', { participantName: 'ФИО участника: обязательно' });
@@ -109,7 +114,11 @@ export async function saveOlympiadRegistration(
     )).limit(1);
     if (dup) {
       // Повторная отправка (двойной клик, обновили страницу): тот же номер, новый токен — старый перестаёт действовать.
-      await tx.update(t).set({ tokenHash, answers: reg.answers, email: reg.email, ...(reg.olympiadDate ? { olympiadDate: reg.olympiadDate } : {}), updatedAt: new Date() }).where(eq(t.id, dup.id));
+      await tx.update(t).set({
+        tokenHash, answers: reg.answers, email: reg.email, ...(reg.olympiadDate ? { olympiadDate: reg.olympiadDate } : {}),
+        ...(reg.consentVersion ? { consentVersion: reg.consentVersion, consentAt: reg.consentAt, crossBorderConsent: reg.crossBorderConsent } : {}),
+        updatedAt: new Date(),
+      }).where(eq(t.id, dup.id));
       if (certs) await attachCertificates(tx, dup.id, certs.draft, certs.ids);
       return dup.id;
     }

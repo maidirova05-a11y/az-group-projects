@@ -21,6 +21,7 @@ const ProjectPage = lazy(() => import('./pages/ProjectPage'));
 const Register = lazy(() => import('./pages/Register'));
 const Offer = lazy(() => import('./pages/Offer'));
 const Privacy = lazy(() => import('./pages/Privacy'));
+const Consent = lazy(() => import('./pages/Consent'));
 const Verify = lazy(() => import('./pages/Verify'));
 
 /** Заглушка на время загрузки раздела: заголовок и пара карточек-скелетонов. */
@@ -112,6 +113,7 @@ export default function App() {
       {path === '/register' && <Register query={query} />}
       {path === '/offer' && <Offer />}
       {path === '/privacy' && <Privacy />}
+      {path === '/consent' && <Consent />}
       {path === '/verify' && <Verify />}
       </Suspense>
       {path === '/about' && <About />}

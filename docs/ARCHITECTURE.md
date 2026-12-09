@@ -36,6 +36,9 @@
 CSRF: все изменяющие запросы к `/api/admin/*` и `/api/auth/*`, **включая login**, обязаны иметь заголовок `X-Requested-With: az-admin` (иначе 403 `csrf`).
 Ответы `/api/admin/*` и `/api/auth/*` (в том числе ошибки) — `Cache-Control: no-store`.
 
+## Согласие на обработку персональных данных
+Текст — `src/data/consent.ts` (страница `/consent`, ru/kk/en), политика — `src/data/privacy.ts` (`/privacy`, охватывает и сайты олимпиад). Формы шлют `pdConsent: true` отдельно от `consent` (оферта): `registrationInput` и `leadInput` без него — 422; `olympiadInput` — необязательно (старая форма сайта олимпиады, версия `CONSENT_LEGACY`). Трансграничная передача: `crossBorder: true` обязателен для `/register` с местом за рубежом (`isAbroadPlace`) и для анкеты международного этапа новой формой. В базе (`leads`, `registrations`, `olympiad_registrations`; миграция `0021`) — `consent_version`, `consent_at`, `cross_border_consent`; в админке — строка «Согласие на обработку ПД» в карточках.
+
 ## Безопасность
 - **Сессии и `session_version`.** В `admins.session_version` (миграция `0003`) — версия сессий; JWT несёт claim `ver`, `requireAdmin` отклоняет токен, если `ver` ≠ версии в БД (токены без `ver` тоже недействительны). Версия +1 при: смене пароля (`POST /auth/password` — текущему устройству сразу выдаётся новый cookie), сбросе пароля owner-ом (`PATCH /admin/admins/:id` с `password`; если owner сбросил пароль себе — тоже новый cookie), деактивации и **выходе: `POST /auth/logout` = «выйти на всех устройствах»** (все cookie этого админа перестают действовать).
 - **Перебор паролей.** 10 неудач на пару e-mail+IP за 15 минут и 30 неудач на e-mail (с любых IP) за час → 429 `too_many_attempts`. Счётчики — по `audit_log` (`action='login_failed'`, частичные индексы `audit_login_failed_*`); ~1% неудачных входов удаляет `login_failed` старше суток. Запасной счётчик — в памяти.

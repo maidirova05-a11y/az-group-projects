@@ -100,3 +100,14 @@ export function passwordStrength(p: string): Strength {
   if (score <= 3) return { level: 2, label: 'Нормальный' };
   return { level: 3, label: 'Надёжный' };
 }
+
+/** Согласие на обработку персональных данных одной строкой для карточек анкет и заявок. */
+export function consentText(c: { version: string; at: string; crossBorder: boolean } | null, opts: { abroad?: boolean } = {}): string {
+  if (!c) return 'не зафиксировано (заявка до 09.12.2026 или из приложения)';
+  const when = almatyExact(c.at);
+  const base = c.version === 'offer-combined'
+    ? `дано ${when} — старой формой (одна галочка «оферта + согласие»)`
+    : `дано ${when}, редакция от ${c.version.split('-').reverse().join('.')}`;
+  if (c.crossBorder) return `${base}; на передачу за рубеж — дано`;
+  return opts.abroad ? `${base}; на передачу за рубеж — НЕ дано` : base;
+}

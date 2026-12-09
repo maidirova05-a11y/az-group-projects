@@ -4,6 +4,7 @@ import { app } from '../server/app';
 import { asEditor, asOwner, Client, db, expectJson, freshIp, schema, uniq } from './helpers';
 import { invalidatePublicCache } from '../server/lib/cache';
 import { stageForPlace } from '../server/routes/registrations';
+import { PD_CONSENT_VERSION } from '../shared/schemas';
 
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Almaty', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
@@ -39,7 +40,7 @@ async function upload(path: string, token: string) {
 
 const valid = (programId: number, eventId: number | null, name = uniq('Участник')) => ({
   programId, eventId, participantName: name, grade: '7', school: 'Школа №1', city: 'Астана', subjects: 'математика',
-  contactName: 'Родитель', phone: '+7 701 555 44 33', email: 'parent@example.com', comment: 'Тест', consent: true, lang: 'kk',
+  contactName: 'Родитель', phone: '+7 701 555 44 33', email: 'parent@example.com', comment: 'Тест', consent: true, pdConsent: true, lang: 'kk',
 });
 const byName = (name: string) => db().select().from(schema.registrations).where(eq(schema.registrations.participantName, name));
 
@@ -69,8 +70,10 @@ describe('POST /api/registrations', () => {
   it('validates: consent, grade, phone, unknown programme, event of another programme, past date', async () => {
     const { program, event } = await paidEvent();
     const c = new Client();
-    const bad = await expectJson(await c.post('/registrations', { ...valid(program.id, event.id), consent: false, grade: '13', phone: '12' }, { csrf: false }), 422);
-    expect(Object.keys(bad.error.fields)).toEqual(expect.arrayContaining(['consent', 'grade', 'phone']));
+    const bad = await expectJson(await c.post('/registrations', { ...valid(program.id, event.id), consent: false, pdConsent: false, grade: '13', phone: '12' }, { csrf: false }), 422);
+    expect(Object.keys(bad.error.fields)).toEqual(expect.arrayContaining(['consent', 'pdConsent', 'grade', 'phone']));
+    const { pdConsent: _, ...noPd } = valid(program.id, event.id);
+    expect(Object.keys((await expectJson(await c.post('/registrations', noPd, { csrf: false }), 422)).error.fields)).toEqual(['pdConsent']);
 
     const unknown = await expectJson(await c.post('/registrations', valid(999999, null), { csrf: false }), 422);
     expect(unknown.error.fields.programId).toBeTruthy();
@@ -143,11 +146,15 @@ describe('Atlantia/Fibonacci registrations go to the olympiad section', () => {
     const events = await db().select().from(schema.events).where(eq(schema.events.programId, atl.id));
     const abroad = events.find(e => stageForPlace(e.place) === 'international' && (e.endDate ?? e.startDate ?? '9999') >= today());
     if (!abroad) throw new Error('В сиде нет будущей даты Atlantia STEM за рубежом');
-    const body = valid(atl.id, abroad.id);
+    // За рубежом без согласия на трансграничную передачу — 422 crossBorder.
+    const noCb = await expectJson(await new Client().post('/registrations', valid(atl.id, abroad.id), { csrf: false }), 422);
+    expect(Object.keys(noCb.error.fields)).toEqual(['crossBorder']);
+    const body = { ...valid(atl.id, abroad.id), crossBorder: true };
     const res = await expectJson(await new Client().post('/registrations', body, { csrf: false }), 201);
     expect(res.paymentUrl).toBeNull();
     const [row] = await olyByName(body.participantName);
-    expect(row).toMatchObject({ site: 'atlantia', track: 'robotics', stage: 'international' });
+    expect(row).toMatchObject({ site: 'atlantia', track: 'robotics', stage: 'international', consentVersion: PD_CONSENT_VERSION, crossBorderConsent: true });
+    expect(row.consentAt).toBeInstanceOf(Date);
 
     const dup = await expectJson(await new Client().post('/registrations', body, { csrf: false }), 201);
     expect(dup.id).toBe(res.id);

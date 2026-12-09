@@ -163,6 +163,9 @@ export const leads = pgTable('leads', {
   referrer: text('referrer'),
   /** UTM-метки первого визита: { source?, medium?, campaign?, term?, content? } — чтобы видеть, какие запросы и кампании приводят заявки. */
   utm: jsonb('utm').$type<LeadUtm>(),
+  /** Согласие на обработку ПД: редакция текста (PD_CONSENT_VERSION / CONSENT_LEGACY) и время; null — до 09.12.2026 или из приложения. */
+  consentVersion: text('consent_version'),
+  consentAt: timestamp('consent_at', { withTimezone: true }),
   /** Откуда заявка: site — форма сайта, app — приложение AZ Group (app.azgroup.kz, см. server/lib/app-sync.ts). */
   source: text('source').notNull().default('site'),
   /** Для заявок из приложения: «<вид>:<id в приложении>» — защита от повторного импорта. */
@@ -204,6 +207,11 @@ export const registrations = pgTable('registrations', {
   lang: text('lang'),
   referrer: text('referrer'),
   utm: jsonb('utm').$type<LeadUtm>(),
+  /** Согласие на обработку ПД: редакция текста (PD_CONSENT_VERSION / CONSENT_LEGACY) и время; null — до 09.12.2026 или из приложения. */
+  consentVersion: text('consent_version'),
+  consentAt: timestamp('consent_at', { withTimezone: true }),
+  /** Согласие на трансграничную передачу (международный этап). */
+  crossBorderConsent: boolean('cross_border_consent').notNull().default(false),
   status: registrationStatus('status').notNull().default('new'),
   note: text('note').notNull().default(''),
   ipHash: text('ip_hash'),
@@ -277,6 +285,11 @@ export const olympiadRegistrations = pgTable('olympiad_registrations', {
   lang: text('lang'),
   referrer: text('referrer'),
   utm: jsonb('utm').$type<LeadUtm>(),
+  /** Согласие на обработку ПД: редакция текста (PD_CONSENT_VERSION / CONSENT_LEGACY) и время; null — до 09.12.2026 или из приложения. */
+  consentVersion: text('consent_version'),
+  consentAt: timestamp('consent_at', { withTimezone: true }),
+  /** Согласие на трансграничную передачу (международный этап). */
+  crossBorderConsent: boolean('cross_border_consent').notNull().default(false),
   /** sha256 секрета участника (загрузка чека, просмотр статуса). */
   tokenHash: text('token_hash').notNull(),
   status: olympiadStatus('status').notNull().default('new'),

@@ -16,7 +16,7 @@ import {
   Badge, Button, DataTable, Drawer, Field, IconButton, Input, Modal, PageHeader, Pagination, Panel, SearchInput, Segmented, Select, Textarea, Toolbar,
   useAdminStats, useConfirm, useToast, type Column, type Tone,
 } from '../ui';
-import { almatyExact, almatyRelative, copyText, telHref, whatsappHref } from './ops/format';
+import { almatyExact, almatyRelative, consentText, copyText, telHref, whatsappHref } from './ops/format';
 import { leadSourceLabel } from './ops/LeadDrawer';
 import { certificateSummary, TeamCertificates } from './ops/TeamCertificates';
 import './ops/ops.css';
@@ -168,8 +168,9 @@ function OlympiadDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: OlympiadR
           <MetaItem label="E-mail" value={reg.email ? <a href={`mailto:${reg.email}`}>{reg.email}</a> : '—'} />
           {reg.answers.filter(a => a.value && a.key !== 'olympiad_date').map(a => <MetaItem key={a.key} label={a.label} value={a.value} wide={a.value.length > 60} />)}
           <MetaItem label="Оферта" wide={reg.offer === AZGROUP_REGISTER_OFFER} value={reg.offer === AZGROUP_REGISTER_OFFER
-            ? <>не показывалась — регистрация на azgroup.kz/register, согласие на обработку данных {almatyExact(reg.offerAcceptedAt)}</>
+            ? <>не показывалась — регистрация на azgroup.kz/register ({almatyExact(reg.offerAcceptedAt)})</>
             : <>принята {almatyExact(reg.offerAcceptedAt)} <span className="muted">({reg.offer})</span></>} />
+          <MetaItem label="Согласие на обработку ПД" wide value={consentText(reg.consent, { abroad: reg.stage === 'international' })} />
           <MetaItem label="Получена" value={<>{almatyExact(reg.createdAt)} <span className="muted">(Алматы)</span></>} />
           {reg.confirmedAt && <MetaItem label="Оплата подтверждена" value={almatyExact(reg.confirmedAt)} />}
           <MetaItem label="Источник" value={<>{src ?? <span className="muted">прямой заход</span>}{reg.lang && <span className="muted"> · {reg.lang}</span>}</>} />

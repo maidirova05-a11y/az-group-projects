@@ -179,6 +179,22 @@ export const leadUtm = z.object({
 }).partial();
 export type LeadUtm = z.infer<typeof leadUtm>;
 
+// ---------- Согласие на обработку персональных данных ----------
+/**
+ * Редакция текста согласия (src/data/consent.ts, страница /consent). В базе у анкет и заявок хранится версия,
+ * которую принял человек, и время. Поменяли смысл текста — поменяйте версию.
+ * CONSENT_LEGACY — анкеты с сайтов олимпиад, отправленные старой формой (одна галочка «оферта + согласие»).
+ */
+export const PD_CONSENT_VERSION = '2026-12-09';
+export const CONSENT_LEGACY = 'offer-combined';
+const pdConsent = z.boolean('Нужно согласие на обработку персональных данных').refine(v => v === true, 'Нужно согласие на обработку персональных данных');
+/** Место мероприятия в Казахстане (или онлайн / не указано) — республиканский этап, иначе международный. */
+const KZ_PLACE = /казахстан|қазақстан|kazakhstan|астан|astana|алмат|almaty|шымкент|shymkent|караганд|қарағанд|актоб|ақтөбе|атырау|актау|ақтау|павлодар|семей|усть-каменогорск|өскемен|костанай|қостанай|кызылорд|қызылорд|тараз|туркестан|түркістан|уральск|орал|петропавловск|петропавл|кокшетау|көкшетау|талдыкорган|талдықорған|жезказган|жезқазған|экибастуз|онлайн|online/i;
+export const isAbroadPlace = (place: string) => !!place.trim() && !KZ_PLACE.test(place);
+const CROSS_BORDER_MSG = 'Для международного этапа нужно согласие на передачу данных организатору за рубежом';
+
+export interface ConsentDTO { version: string; at: string; crossBorder: boolean }
+
 export const leadInput = z.object({
   name: required(120, 'Имя'),
   phone: z.string().trim().regex(/^[\d\s()+-]{10,20}$/, 'Проверьте номер телефона'),
@@ -190,6 +206,8 @@ export const leadInput = z.object({
   /** document.referrer посетителя (сервер оставляет только хост и путь). */
   referrer: z.string().max(2000).optional(),
   utm: leadUtm.optional(),
+  /** Согласие на обработку персональных данных (текст — /consent). */
+  pdConsent,
   /** Ловушка для ботов: настоящие люди оставляют поле пустым. */
   website: z.string().max(500).optional(),
 });
@@ -210,8 +228,12 @@ export const registrationInput = z.object({
   phone: z.string().trim().regex(PHONE_RE, 'Проверьте номер телефона'),
   email: z.string().trim().max(200).refine(s => s === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s), 'Некорректный e-mail').optional(),
   comment: text(1000, 'Комментарий').default(''),
-  /** Согласие с публичной офертой и обработкой персональных данных. */
-  consent: z.boolean().refine(v => v === true, 'Нужно принять оферту и согласиться с политикой конфиденциальности'),
+  /** Принятие публичной оферты. */
+  consent: z.boolean().refine(v => v === true, 'Нужно принять условия публичной оферты'),
+  /** Согласие на обработку персональных данных (текст — /consent). */
+  pdConsent,
+  /** Согласие на трансграничную передачу — обязательно, если место мероприятия за пределами Казахстана (проверяет сервер). */
+  crossBorder: z.boolean().optional(),
   lang: z.string().max(5).optional(),
   referrer: z.string().max(2000).optional(),
   utm: leadUtm.optional(),
@@ -226,6 +248,8 @@ export interface RegistrationDTO {
   phone: string; email: string | null; comment: string; amount: number | null;
   lang: Lang | null; referrer: string | null; utm: LeadUtm | null;
   status: (typeof REGISTRATION_STATUSES)[number]; note: string; createdAt: string; updatedAt: string;
+  /** Согласие на обработку ПД: версия текста, когда дано, согласие на трансграничную передачу. */
+  consent: ConsentDTO | null;
   /** Когда участник загрузил последний чек об оплате; файлы — receipts. */
   receiptAt: string | null; receipts: ReceiptDTO[];
 }
@@ -287,8 +311,15 @@ export const olympiadInput = z.object({
   answers: z.array(olympiadAnswer).max(40, 'Слишком много полей').default([]),
   /** Какую оферту принял участник (например, atlantia-republic-2026); текст — на сайте олимпиады. */
   offer: required(100, 'Оферта'),
-  /** Принятие оферты и согласие на обработку персональных данных — без него кнопка «Завершить» не работает. */
+  /** Принятие оферты (в старой форме — одна галочка «оферта + согласие на обработку данных»). */
   consent: z.boolean().refine(v => v === true, 'Нужно принять условия оферты'),
+  /**
+   * Отдельное согласие на обработку персональных данных (новая форма). Старая форма его не присылает —
+   * тогда анкета сохраняется с версией согласия CONSENT_LEGACY.
+   */
+  pdConsent: z.boolean().optional(),
+  /** Согласие на трансграничную передачу — новая форма обязана прислать true для международного этапа. */
+  crossBorder: z.boolean().optional(),
   lang: z.string().max(5).optional(),
   referrer: z.string().max(2000).optional(),
   utm: leadUtm.optional(),
@@ -298,6 +329,8 @@ export const olympiadInput = z.object({
   /** Номера загруженных сертификатов команды (только для анкет из CERTIFICATE_FLOWS). */
   certificates: z.array(z.number().int().positive()).max(5, 'Не больше 5 сертификатов').optional(),
 }).superRefine((v, ctx) => {
+  if (v.pdConsent === false) ctx.addIssue({ code: 'custom', path: ['pdConsent'], message: 'Нужно согласие на обработку персональных данных' });
+  if (v.pdConsent && v.stage === 'international' && v.crossBorder !== true) ctx.addIssue({ code: 'custom', path: ['crossBorder'], message: CROSS_BORDER_MSG });
   const tracks: readonly string[] = OLYMPIAD_TRACKS[v.site];
   if (!tracks.includes(v.track)) ctx.addIssue({ code: 'custom', path: ['track'], message: 'Неизвестное направление' });
   const keys = new Set<string>();
@@ -392,6 +425,7 @@ export interface OlympiadRegistrationDTO {
   id: number; site: OlympiadSite; track: OlympiadTrack; stage: OlympiadStage;
   participantName: string; phone: string; email: string | null; answers: OlympiadAnswer[];
   offer: string; offerAcceptedAt: string; lang: Lang | null; referrer: string | null; utm: LeadUtm | null;
+  consent: ConsentDTO | null;
   status: OlympiadStatus; rejectReason: string; note: string; olympiadDate: string;
   receiptAt: string | null; confirmedAt: string | null; receipts: ReceiptDTO[];
   /** Нужны ли сертификаты команды (робототехника Atlantia с сайта олимпиады) и какие загружены. */
@@ -435,6 +469,7 @@ export interface LeadDTO {
   lang: Lang | null; referrer: string | null; utm: LeadUtm | null;
   /** site — форма сайта, app — приложение AZ Group. */
   source: 'site' | 'app';
+  consent: ConsentDTO | null;
   createdAt: string; updatedAt: string;
 }
 export interface AdminDTO {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { app } from '../server/app';
+import { CONSENT_LEGACY, PD_CONSENT_VERSION } from '../shared/schemas';
 import { _testing as _ocr } from '../server/lib/cert-ocr';
 import { asEditor, asOwner, Client, db, expectJson, freshIp, schema, uniq } from './helpers';
 
@@ -144,7 +145,7 @@ describe('receipt for site registrations (/register)', () => {
     const [program] = await db().select().from(schema.programs).where(eq(schema.programs.slug, 'test-paid-camp'));
     const reg = await expectJson(await new Client().post('/registrations', {
       programId: program.id, eventId: null, participantName: uniq('Участник'), grade: '7', city: 'Астана',
-      phone: '+7 701 555 44 33', consent: true,
+      phone: '+7 701 555 44 33', consent: true, pdConsent: true,
     }, { csrf: false }), 201);
     expect(reg.receiptToken).toBeTruthy();
     expect((await upload(reg.id, 'wrong-token-wrong-token', PNG, 'a.png', `/api/registrations/${reg.id}/receipt`)).status).toBe(403);
@@ -297,6 +298,21 @@ describe('team certificates (Atlantia robotics)', () => {
     } finally {
       _ocr.setReader(null);
     }
+  });
+
+  it('consent: new form records the version, international needs cross-border consent; old form is marked legacy', async () => {
+    const legacy = await expectJson(await post(valid()), 201);
+    const [l] = await db().select().from(schema.olympiadRegistrations).where(eq(schema.olympiadRegistrations.id, legacy.id));
+    expect(l).toMatchObject({ consentVersion: CONSENT_LEGACY, crossBorderConsent: false });
+
+    const intl = { stage: 'international', offer: 'atlantia-international-2027', pdConsent: true };
+    expect((await expectJson(await post(valid({ ...intl, pdConsent: false })), 422)).error.fields).toHaveProperty('pdConsent');
+    expect((await expectJson(await post(valid(intl)), 422)).error.fields).toHaveProperty('crossBorder');
+    const ok = await expectJson(await post(valid({ ...intl, crossBorder: true })), 201);
+    const owner = await asOwner();
+    const card = await expectJson(await owner.get(`/admin/olympiad/registrations/${ok.id}`), 200);
+    expect(card.consent).toMatchObject({ version: PD_CONSENT_VERSION, crossBorder: true });
+    expect(new Date(card.consent.at).getTime()).toBeGreaterThan(Date.now() - 60_000);
   });
 
   it('other flows ignore certificates', async () => {

@@ -19,7 +19,7 @@ import type { AppEnv } from '../types.js';
 import { db, schema } from '../db/client.js';
 import { ApiFail, assertJson, body, idParam } from '../lib/http.js';
 import { clientIp, hashIp } from '../lib/ratelimit.js';
-import { AZGROUP_REGISTER_OFFER, registrationInput, type OlympiadSite, type OlympiadStage, type OlympiadTrack, type RegistrationCreated } from '../../shared/schemas.js';
+import { AZGROUP_REGISTER_OFFER, isAbroadPlace, PD_CONSENT_VERSION, registrationInput, type OlympiadSite, type OlympiadStage, type OlympiadTrack, type RegistrationCreated } from '../../shared/schemas.js';
 import { hashToken, newToken, readReceiptUpload, storeReceipt, tokenMatches } from '../lib/receipts.js';
 import { saveOlympiadRegistration } from './olympiad.js';
 import { cleanReferrer, cleanUtm, line, multiline, parseLeadLang } from './leads.js';
@@ -40,8 +40,7 @@ export const OLYMPIAD_PROGRAMS: Readonly<Record<string, { site: OlympiadSite; tr
 };
 
 /** Места проведения в Казахстане (и онлайн) — республиканский этап; любое другое место — международный. */
-const KZ_PLACE = /казахстан|қазақстан|kazakhstan|астан|astana|алмат|almaty|шымкент|shymkent|караганд|қарағанд|актоб|ақтөбе|атырау|актау|ақтау|павлодар|семей|усть-каменогорск|өскемен|костанай|қостанай|кызылорд|қызылорд|тараз|туркестан|түркістан|уральск|орал|петропавловск|петропавл|кокшетау|көкшетау|талдыкорган|талдықорған|жезказган|жезқазған|экибастуз|онлайн|online/i;
-export const stageForPlace = (place: string): OlympiadStage => (!place.trim() || KZ_PLACE.test(place) ? 'republic' : 'international');
+export const stageForPlace = (place: string): OlympiadStage => (isAbroadPlace(place) ? 'international' : 'republic');
 
 const gradeText = (g: string) => (g === 'teacher' ? 'Педагог' : g === 'other' ? 'Другое' : `${g} класс`);
 const money = (n: number | null) => (n == null ? '' : `${n.toLocaleString('ru-RU').replace(/\u00a0/g, ' ')} ₸`);
@@ -89,9 +88,14 @@ r.post('/', async c => {
     lang: parseLeadLang(input.lang),
     referrer: cleanReferrer(input.referrer, c.req.header('host')),
     utm: cleanUtm(input.utm),
+    consentVersion: PD_CONSENT_VERSION,
+    consentAt: new Date(),
+    crossBorderConsent: input.crossBorder === true,
   };
   const fields: Record<string, string> = {};
   if (!reg.participantName) fields.participantName = 'ФИО участника: обязательно';
+  // Мероприятие за рубежом: данные передаются иностранному организатору — нужно отдельное согласие (ст. 16 Закона о ПД).
+  if (isAbroadPlace(reg.place) && !reg.crossBorderConsent) fields.crossBorder = 'Для мероприятия за рубежом нужно согласие на передачу данных организатору';
   if (!reg.city) fields.city = 'Город: обязательно';
   if (Object.keys(fields).length) throw new ApiFail(422, 'validation', 'Проверьте поля формы', fields);
 
@@ -123,6 +127,9 @@ r.post('/', async c => {
         answer('source', 'Источник', 'Регистрация на сайте azgroup.kz'),
       ].filter(a => a.value),
       offer: AZGROUP_REGISTER_OFFER,
+      consentVersion: reg.consentVersion,
+      consentAt: reg.consentAt,
+      crossBorderConsent: reg.crossBorderConsent,
       lang: reg.lang,
       referrer: reg.referrer,
       utm: reg.utm,
@@ -151,7 +158,9 @@ r.post('/', async c => {
       gt(schema.registrations.createdAt, sql`now() - make_interval(mins => ${DEDUPE_MINUTES})`),
     )).limit(1);
     if (dup) {
-      await tx.update(schema.registrations).set({ receiptTokenHash: hashToken(receiptToken) }).where(eq(schema.registrations.id, dup.id));
+      await tx.update(schema.registrations).set({
+        receiptTokenHash: hashToken(receiptToken), consentVersion: reg.consentVersion, consentAt: reg.consentAt, crossBorderConsent: reg.crossBorderConsent,
+      }).where(eq(schema.registrations.id, dup.id));
       return dup.id;
     }
     const [row] = await tx.insert(schema.registrations).values({ ...reg, ipHash, receiptTokenHash: hashToken(receiptToken) }).returning({ id: schema.registrations.id });

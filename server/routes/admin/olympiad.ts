@@ -39,6 +39,7 @@ const cols = {
   id: t.id, site: t.site, track: t.track, stage: t.stage, participantName: t.participantName, phone: t.phone, email: t.email,
   answers: t.answers, offer: t.offer, offerAcceptedAt: t.offerAcceptedAt, lang: t.lang, referrer: t.referrer, utm: t.utm,
   status: t.status, rejectReason: t.rejectReason, note: t.note, olympiadDate: t.olympiadDate, receiptAt: t.receiptAt, confirmedAt: t.confirmedAt,
+  consentVersion: t.consentVersion, consentAt: t.consentAt, crossBorderConsent: t.crossBorderConsent,
   createdAt: t.createdAt, updatedAt: t.updatedAt,
 };
 type Row = Omit<typeof t.$inferSelect, 'ipHash' | 'tokenHash'>;
@@ -49,6 +50,7 @@ const toDTO = (x: Row, receipts: ReceiptDTO[] = [], certificates: TeamCertificat
   lang: (LANGS as readonly string[]).includes(x.lang ?? '') ? (x.lang as Lang) : null,
   utm: x.utm ?? null,
   offerAcceptedAt: x.offerAcceptedAt.toISOString(),
+  consent: x.consentVersion && x.consentAt ? { version: x.consentVersion, at: x.consentAt.toISOString(), crossBorder: x.crossBorderConsent } : null,
   receiptAt: x.receiptAt?.toISOString() ?? null,
   confirmedAt: x.confirmedAt?.toISOString() ?? null,
   createdAt: x.createdAt.toISOString(), updatedAt: x.updatedAt.toISOString(),
