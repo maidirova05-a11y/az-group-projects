@@ -38,8 +38,6 @@ const PROJECTS = [
   { value: 'atlantia:robotics', label: 'Atlantia — робототехника' },
   { value: 'fibonacci:math', label: 'Fibonacci — математика' },
   { value: 'fibonacci:robotics', label: 'Fibonacci — робототехника' },
-  { value: 'itecx:college', label: 'ITECX — college (школьники)' },
-  { value: 'itecx:academic', label: 'ITECX — academic (студенты и педагоги)' },
 ];
 const STAGES = [
   { value: 'republic', label: OLYMPIAD_STAGE_LABELS.republic },
