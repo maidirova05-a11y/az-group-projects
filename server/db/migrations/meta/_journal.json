@@ -120,6 +120,13 @@
       "when": 1796740593037,
       "tag": "0016_olympiad_date",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796831829145,
+      "tag": "0017_olympiad_project_names",
+      "breakpoints": true
     }
   ]
 }

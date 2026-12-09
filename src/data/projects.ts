@@ -40,7 +40,7 @@ export interface Project {
 export const projects: Project[] = [
   {
     slug: 'fibonacci',
-    name: 'Fibonacci International Olympiad',
+    name: 'Fibonacci Maths & Robot Olympiad',
     tagline: 'Международная олимпиада по математике',
     description:
       'Международная олимпиада по математике для школьников 3–12 классов. Республиканский этап проходит в городах Казахстана, мировой финал — в Турции, Италии и Испании. Победителей ждут ценные призы, бесплатные зарубежные поездки и гранты в ведущие вузы.',
@@ -52,7 +52,7 @@ export const projects: Project[] = [
   },
   {
     slug: 'atlantia',
-    name: 'Atlantia STEM Olympiads',
+    name: 'Atlantia Science & STEM Olympiads',
     tagline: 'Международные предметные олимпиады',
     description:
       'Международные олимпиады по математике, физике, информатике, химии и биологии для учеников 3–11 (12) классов. Отдельное направление Atlantia STEM — олимпиады по робототехнике. Мировой финал проходит в Турции и Испании.',
