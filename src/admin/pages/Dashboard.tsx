@@ -151,7 +151,7 @@ function ProjectCell({ n, to, label }: { n: { fresh: number; total: number }; to
   if (!to) return <span className="muted">—</span>;
   return (
     <a className="proj-cell" {...linkProps(to)} aria-label={`${label}: новых ${n.fresh}, всего ${n.total}`}>
-      {n.fresh > 0 && <Badge tone="brand">{n.fresh} новых</Badge>}
+      {n.fresh > 0 && <Badge tone="brand">новых: {n.fresh}</Badge>}
       <span className="muted">всего {n.total}</span>
     </a>
   );
@@ -189,6 +189,12 @@ export default function Dashboard() {
         actions={<IconButton icon={RefreshCw} label="Обновить данные" variant="ghost" onClick={() => void reload()} loading={loading && !!stats} />}
       />
 
+      {stats && (
+        <Panel title="Заявки по проектам" description="Все сайты в одном месте. Нажмите на число, чтобы открыть список.">
+          <ProjectsTable rows={stats.byProject} itecxProgramId={stats.itecxProgramId} />
+        </Panel>
+      )}
+
       {error && !stats ? (
         <Panel><ErrorState message={error} onRetry={() => void reload()} /></Panel>
       ) : (
@@ -202,12 +208,6 @@ export default function Dashboard() {
             </a>
           ))}
         </div>
-      )}
-
-      {stats && (
-        <Panel title="Заявки по проектам" description="Все сайты в одном месте. Нажмите на число, чтобы открыть список.">
-          <ProjectsTable rows={stats.byProject} itecxProgramId={stats.itecxProgramId} />
-        </Panel>
       )}
 
       <div className="dash-grid">
