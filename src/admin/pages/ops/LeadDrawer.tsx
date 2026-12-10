@@ -1,7 +1,7 @@
 /** Карточка заявки: полный текст, контакты, быстрая смена статуса, заметка, удаление. */
 import { useEffect, useRef, useState } from 'react';
 import { Copy, MessageCircle, Phone, Save, Trash2 } from 'lucide-react';
-import { LEAD_STATUSES, leadUpdate, type LeadDTO } from '@shared/schemas';
+import { LEAD_SOURCE_LABELS, LEAD_STATUSES, leadUpdate, type LeadDTO } from '@shared/schemas';
 import { api } from '../../api';
 import { Button, Drawer, Field, LEAD_STATUS_LABELS, StatusPill, Textarea, useConfirm, useToast } from '../../ui';
 import { almatyExact, almatyRelative, consentText, copyText, telHref, whatsappHref } from './format';
@@ -116,10 +116,11 @@ export function LeadDrawer({ lead, onClose, onUpdated, onDeleted }: LeadDrawerPr
 
       <dl className="ops-lead-meta">
         <dt>Телефон</dt><dd>{tel ? <a href={tel} className="mono">{lead.phone}</a> : lead.phone || '—'}</dd>
+        <dt>Проект</dt><dd>{LEAD_SOURCE_LABELS[lead.source]}</dd>
         <dt>Тема</dt><dd>{lead.topic}</dd>
         <dt>Получена</dt><dd>{almatyExact(lead.createdAt)} <span className="muted">(Алматы)</span></dd>
         <dt>Страница</dt><dd>{lead.page ? <span className="mono">{lead.page}</span> : '—'}{lead.lang && <span className="muted"> · {LANG_LABELS[lead.lang] ?? lead.lang}</span>}</dd>
-        {lead.source === 'site' && <><dt>Согласие на обработку ПД</dt><dd>{consentText(lead.consent)}</dd></>}
+        {lead.source !== 'app' && <><dt>Согласие на обработку ПД</dt><dd>{consentText(lead.consent)}</dd></>}
         <dt>Источник</dt><dd>{leadSourceLabel(lead) ?? <span className="muted">прямой заход</span>}</dd>
         {lead.utm?.term && <><dt>Запрос (utm_term)</dt><dd>{lead.utm.term}</dd></>}
         {lead.updatedAt !== lead.createdAt && <><dt>Изменена</dt><dd>{almatyExact(lead.updatedAt)}</dd></>}

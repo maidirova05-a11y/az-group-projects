@@ -59,7 +59,37 @@ r.get('/', async c => {
     }).from(auditLog).leftJoin(admins, eq(auditLog.adminId, admins.id)).orderBy(desc(auditLog.createdAt), desc(auditLog.id)).limit(20),
   ]);
 
+  // Сводка по проектам: анкеты/регистрации и консультации, новые и всего.
+  type ProjectRow = { key: string; fresh: number; total: number };
+  const [leadsBy, olympiadBy, regsBy, itecx] = await Promise.all([
+    d.execute<ProjectRow>(sql`
+      select case when ${leads.source} = 'app' then 'site' else ${leads.source} end as key,
+             count(*) filter (where ${leads.status} = 'new')::int as fresh, count(*)::int as total
+      from ${leads} group by 1`),
+    // Новые для олимпиад — анкеты без чека и чеки на проверке.
+    d.execute<ProjectRow>(sql`
+      select ${olympiadRegistrations.site} as key,
+             count(*) filter (where ${olympiadRegistrations.status} in ('new', 'receipt'))::int as fresh, count(*)::int as total
+      from ${olympiadRegistrations} group by 1`),
+    d.execute<ProjectRow>(sql`
+      select case when ${programs.slug} = 'itecx' then 'itecx' else 'site' end as key,
+             count(*) filter (where ${registrations.status} = 'new')::int as fresh, count(*)::int as total
+      from ${registrations} left join ${programs} on ${programs.id} = ${registrations.programId} group by 1`),
+    d.select({ id: programs.id }).from(programs).where(eq(programs.slug, 'itecx')).limit(1),
+  ]);
+  const pick = (rows: Iterable<ProjectRow>, key: string) => {
+    const row = [...rows].find(x => x.key === key);
+    return { fresh: Number(row?.fresh ?? 0), total: Number(row?.total ?? 0) };
+  };
+  const byProject = (['site', 'atlantia', 'fibonacci', 'itecx', 'ascora'] as const).map(key => ({
+    key,
+    forms: pick(key === 'atlantia' || key === 'fibonacci' ? olympiadBy : key === 'ascora' ? [] : regsBy, key),
+    leads: pick(leadsBy, key),
+  }));
+
   return c.json({
+    byProject,
+    itecxProgramId: itecx[0]?.id ?? null,
     counts: {
       programs: n(p), events: n(e), upcomingEvents: n(up), projects: n(pr), news: n(nw),
       partners: n(pa), faqs: n(fq), leadsNew: n(ln), leadsTotal: n(lt), registrationsNew: n(rn), registrationsTotal: n(rt),

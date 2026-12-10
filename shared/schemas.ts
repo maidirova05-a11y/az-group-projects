@@ -195,7 +195,7 @@ export type LeadUtm = z.infer<typeof leadUtm>;
  * которую принял человек, и время. Поменяли смысл текста — поменяйте версию.
  * CONSENT_LEGACY — анкеты с сайтов олимпиад, отправленные старой формой (одна галочка «оферта + согласие»).
  */
-export const PD_CONSENT_VERSION = '2026-12-09';
+export const PD_CONSENT_VERSION = '2026-12-10';
 export const CONSENT_LEGACY = 'offer-combined';
 const pdConsent = z.boolean('Нужно согласие на обработку персональных данных').refine(v => v === true, 'Нужно согласие на обработку персональных данных');
 /** Место мероприятия в Казахстане (или онлайн / не указано) — республиканский этап, иначе международный. */
@@ -343,7 +343,8 @@ export const olympiadInput = z.object({
   /** Номера загруженных сертификатов команды (только для анкет из CERTIFICATE_FLOWS). */
   certificates: z.array(z.number().int().positive()).max(5, 'Не больше 5 сертификатов').optional(),
 }).superRefine((v, ctx) => {
-  if (v.pdConsent === false) ctx.addIssue({ code: 'custom', path: ['pdConsent'], message: 'Нужно согласие на обработку персональных данных' });
+  // Анкеты олимпиад без отдельного согласия не принимаются. ITECX — пока по-старому: его сайт обновляется отдельно.
+  if (v.pdConsent === false || (v.site !== 'itecx' && v.pdConsent !== true)) ctx.addIssue({ code: 'custom', path: ['pdConsent'], message: 'Нужно согласие на обработку персональных данных' });
   if (v.pdConsent && v.stage === 'international' && v.crossBorder !== true) ctx.addIssue({ code: 'custom', path: ['crossBorder'], message: CROSS_BORDER_MSG });
   const tracks: readonly string[] = OLYMPIAD_TRACKS[v.site];
   if (!tracks.includes(v.track)) ctx.addIssue({ code: 'custom', path: ['track'], message: 'Неизвестное направление' });
@@ -476,13 +477,30 @@ export interface ProjectDTO extends ProjectInput { id: number }
 export interface NewsDTO extends NewsInput { id: number }
 export interface PartnerDTO extends PartnerInput { id: number }
 export interface FaqDTO extends FaqInput { id: number }
+/** Откуда заявка: site — azgroup.kz, app — приложение AZ Group, остальные — консультации и записи с сайтов проектов. */
+export const LEAD_SOURCES = ['site', 'app', 'atlantia', 'fibonacci', 'itecx', 'ascora'] as const;
+export type LeadSource = (typeof LEAD_SOURCES)[number];
+export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
+  site: 'AZ Group', app: 'Приложение', atlantia: 'Atlantia', fibonacci: 'Fibonacci', itecx: 'ITECX', ascora: 'Ascora',
+};
+export const isLeadSource = (v: unknown): v is LeadSource => (LEAD_SOURCES as readonly unknown[]).includes(v);
+
+/** Сайты проектов, которым разрешено присылать заявки в POST /api/leads (CORS). */
+const LEAD_ORIGINS: readonly [LeadSource, RegExp][] = [
+  ['atlantia', /^https:\/\/(www\.)?atlantia-olympiads\.kz$/],
+  ['fibonacci', /^https:\/\/(www\.)?fibonacci-olympiads\.kz$/],
+  ['itecx', /^https:\/\/(www\.)?itecx\.kz$/],
+  ['ascora', /^https:\/\/(www\.)?ascora\.education$/],
+];
+/** Проект по заголовку Origin; null — чужой или свой домен. */
+export const leadSourceByOrigin = (origin: string): LeadSource | null => LEAD_ORIGINS.find(([, re]) => re.test(origin))?.[0] ?? null;
+
 export interface LeadDTO {
   id: number; name: string; phone: string; topic: string; message: string; page: string | null;
   status: (typeof LEAD_STATUSES)[number]; note: string;
   /** Язык страницы, источник перехода и UTM-метки — откуда пришла заявка (null, если неизвестно). */
   lang: Lang | null; referrer: string | null; utm: LeadUtm | null;
-  /** site — форма сайта, app — приложение AZ Group. */
-  source: 'site' | 'app';
+  source: LeadSource;
   consent: ConsentDTO | null;
   createdAt: string; updatedAt: string;
 }

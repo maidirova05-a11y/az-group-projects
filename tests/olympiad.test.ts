@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { app } from '../server/app';
-import { CONSENT_LEGACY, PD_CONSENT_VERSION } from '../shared/schemas';
+import { PD_CONSENT_VERSION } from '../shared/schemas';
 import { _testing as _ocr } from '../server/lib/cert-ocr';
 import { asEditor, asOwner, Client, db, expectJson, freshIp, schema, uniq } from './helpers';
 
@@ -11,7 +11,7 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
 const valid = (over: Record<string, unknown> = {}) => ({
   site: 'atlantia', track: 'subjects', stage: 'republic', participantName: uniq('Участник'), phone: '+7 701 555 44 33', email: 'Parent@Example.com',
   answers: [{ key: 'grade', label: 'Класс', value: '7' }, { key: 'subjects', label: 'Предметы', value: 'Математика, Физика' }],
-  offer: 'atlantia-republic-2026', consent: true, lang: 'kk', ...over,
+  offer: 'atlantia-republic-2026', consent: true, pdConsent: true, lang: 'kk', ...over,
 });
 
 async function post(json: unknown, ip = freshIp(), origin = ORIGIN) {
@@ -90,7 +90,7 @@ describe('POST /api/olympiad/registrations', () => {
     const dupKeys = await expectJson(await post(valid({ answers: [{ key: 'a', label: 'A', value: '1' }, { key: 'a', label: 'A', value: '2' }] })), 422);
     expect(dupKeys.error.fields['answers.1.key']).toBeTruthy();
     // Робототехника Atlantia — только с сертификатами команды (см. отдельный блок ниже).
-    expect((await expectJson(await post(valid({ site: 'atlantia', track: 'robotics', stage: 'international' })), 422)).error.code).toBe('certificates_required');
+    expect((await expectJson(await post(valid({ site: 'atlantia', track: 'robotics', stage: 'international', crossBorder: true })), 422)).error.code).toBe('certificates_required');
     await expectJson(await post(valid({ site: 'fibonacci', track: 'math' })), 201);
     await expectJson(await post(valid({ site: 'itecx', track: 'math' })), 422);
   });
@@ -336,10 +336,9 @@ describe('team certificates (Atlantia robotics)', () => {
     }
   });
 
-  it('consent: new form records the version, international needs cross-border consent; old form is marked legacy', async () => {
-    const legacy = await expectJson(await post(valid()), 201);
-    const [l] = await db().select().from(schema.olympiadRegistrations).where(eq(schema.olympiadRegistrations.id, legacy.id));
-    expect(l).toMatchObject({ consentVersion: CONSENT_LEGACY, crossBorderConsent: false });
+  it('consent: no registration without personal data consent, international needs cross-border consent', async () => {
+    const none = await expectJson(await post(valid({ pdConsent: undefined })), 422);
+    expect(none.error.fields).toHaveProperty('pdConsent');
 
     const intl = { stage: 'international', offer: 'atlantia-international-2027', pdConsent: true };
     expect((await expectJson(await post(valid({ ...intl, pdConsent: false })), 422)).error.fields).toHaveProperty('pdConsent');

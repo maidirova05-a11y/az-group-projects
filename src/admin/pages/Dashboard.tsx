@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { linkProps } from '../router';
 import { useAdminStats, type AdminStats } from '../stats';
+import { LEAD_SOURCE_LABELS } from '@shared/schemas';
 import { Badge, EmptyState, ErrorState, IconButton, PageHeader, Panel, Skeleton, fmt } from '../ui';
 
 interface Tile { key: keyof AdminStats['counts']; label: string; Icon: LucideIcon; to: string; hint?: (c: AdminStats['counts']) => string }
@@ -139,6 +140,43 @@ function LeadSources({ sources, langs }: { sources: AdminStats['leadsBySource'];
   );
 }
 
+/** Куда ведёт ячейка «Анкеты» проекта: олимпиады — в «Олимпиады», остальное — в «Регистрации». */
+function formsLink(key: AdminStats['byProject'][number]['key'], itecxProgramId: number | null): string | null {
+  if (key === 'atlantia' || key === 'fibonacci') return `/admin/olympiad?status=all&project=${key}`;
+  if (key === 'itecx') return itecxProgramId ? `/admin/registrations?status=all&program=${itecxProgramId}` : '/admin/registrations?status=all';
+  return key === 'site' ? '/admin/registrations?status=all' : null;
+}
+
+function ProjectCell({ n, to, label }: { n: { fresh: number; total: number }; to: string | null; label: string }) {
+  if (!to) return <span className="muted">—</span>;
+  return (
+    <a className="proj-cell" {...linkProps(to)} aria-label={`${label}: новых ${n.fresh}, всего ${n.total}`}>
+      {n.fresh > 0 && <Badge tone="brand">{n.fresh} новых</Badge>}
+      <span className="muted">всего {n.total}</span>
+    </a>
+  );
+}
+
+function ProjectsTable({ rows, itecxProgramId }: { rows: AdminStats['byProject']; itecxProgramId: number | null }) {
+  return (
+    <table className="proj-table">
+      <thead><tr><th scope="col">Проект</th><th scope="col">Анкеты и регистрации</th><th scope="col">Консультации</th></tr></thead>
+      <tbody>
+        {rows.map(r => {
+          const name = LEAD_SOURCE_LABELS[r.key];
+          return (
+            <tr key={r.key}>
+              <th scope="row">{name}</th>
+              <td><ProjectCell n={r.forms} to={formsLink(r.key, itecxProgramId)} label={`${name}, анкеты`} /></td>
+              <td><ProjectCell n={r.leads} to={`/admin/leads?status=all&source=${r.key}`} label={`${name}, консультации`} /></td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
 export default function Dashboard() {
   const { stats, loading, error, reload } = useAdminStats();
   const today = useMemo(() => new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }), []);
@@ -164,6 +202,12 @@ export default function Dashboard() {
             </a>
           ))}
         </div>
+      )}
+
+      {stats && (
+        <Panel title="Заявки по проектам" description="Все сайты в одном месте. Нажмите на число, чтобы открыть список.">
+          <ProjectsTable rows={stats.byProject} itecxProgramId={stats.itecxProgramId} />
+        </Panel>
       )}
 
       <div className="dash-grid">

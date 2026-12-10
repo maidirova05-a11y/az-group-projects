@@ -79,7 +79,7 @@ const t: ContentTranslationSource = {
       name: 'Fibonacci Maths & Robot Olympiad',
       tagline: 'International mathematics olympiad',
       description:
-        'International mathematics olympiad for students in grades 3–12. The national stage takes place in cities across Kazakhstan, and the world final is held in Turkey, Italy and Spain. Winners receive valuable prizes, free trips abroad and grants to leading universities.',
+        'International mathematics olympiad for students in grades 3–12. The national stage takes place in cities across Kazakhstan, and the world final is held in Turkey and Italy. Winners receive valuable prizes, free trips abroad and grants to leading universities.',
       category: 'Olympiads',
     },
     atlantia: {

@@ -9,7 +9,7 @@ import { db, schema } from '../../db/client.js';
 import { ApiFail, body, idParam, notFound } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
 import { requireOwner } from '../../auth/middleware.js';
-import { LEAD_STATUSES, leadUpdate, type LeadDTO, type LeadUtm } from '../../../shared/schemas.js';
+import { isLeadSource, LEAD_SOURCE_LABELS, LEAD_STATUSES, leadUpdate, type LeadDTO, type LeadUtm } from '../../../shared/schemas.js';
 import { LANGS, type Lang } from '../../../shared/i18n.js';
 
 const { leads } = schema;
@@ -25,7 +25,7 @@ const cols = {
 type Row = Omit<typeof leads.$inferSelect, 'ipHash' | 'externalId'>;
 
 const toDTO = (l: Row): LeadDTO => ({
-  ...l, source: l.source === 'app' ? 'app' : 'site', lang: (LANGS as readonly string[]).includes(l.lang ?? '') ? (l.lang as Lang) : null, utm: l.utm ?? null,
+  ...l, source: isLeadSource(l.source) ? l.source : 'site', lang: (LANGS as readonly string[]).includes(l.lang ?? '') ? (l.lang as Lang) : null, utm: l.utm ?? null,
   consent: l.consentVersion && l.consentAt ? { version: l.consentVersion, at: l.consentAt.toISOString(), crossBorder: false } : null,
   createdAt: l.createdAt.toISOString(), updatedAt: l.updatedAt.toISOString(),
 });
@@ -41,7 +41,7 @@ export const leadSource = (l: { utm: LeadUtm | null; referrer: string | null; so
 /** Условие WHERE из ?status=&q=. */
 function filters(status?: string, q?: string, source?: string): SQL | undefined {
   const conds: SQL[] = [];
-  if (source === 'app' || source === 'site') conds.push(eq(leads.source, source));
+  if (isLeadSource(source)) conds.push(eq(leads.source, source));
   if (status) {
     if (!(LEAD_STATUSES as readonly string[]).includes(status)) throw new ApiFail(400, 'bad_status', 'Некорректный статус');
     conds.push(eq(leads.status, status as (typeof LEAD_STATUSES)[number]));
@@ -89,11 +89,11 @@ export function csvCell(v: unknown): string {
 r.get('/export.csv', requireOwner, async c => {
   const where = filters(c.req.query('status'), c.req.query('q'), c.req.query('source'));
   const rows = await db().select(cols).from(leads).where(where).orderBy(desc(leads.createdAt), desc(leads.id));
-  const header = ['id', 'дата', 'имя', 'телефон', 'тема', 'сообщение', 'страница', 'язык', 'источник', 'utm_term', 'статус', 'заметка'];
+  const header = ['id', 'дата', 'проект', 'имя', 'телефон', 'тема', 'сообщение', 'страница', 'язык', 'источник', 'utm_term', 'статус', 'заметка'];
   const lines = [header.join(';')];
   for (const l of rows) {
     lines.push([
-      l.id, almaty.format(l.createdAt), l.name, l.phone, l.topic, l.message, l.page, l.lang, leadSource(l), l.utm?.term,
+      l.id, almaty.format(l.createdAt), isLeadSource(l.source) ? LEAD_SOURCE_LABELS[l.source] : l.source, l.name, l.phone, l.topic, l.message, l.page, l.lang, leadSource(l), l.utm?.term,
       STATUS_RU[l.status] ?? l.status, l.note,
     ].map(csvCell).join(';'));
   }

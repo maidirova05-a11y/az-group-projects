@@ -13,6 +13,9 @@ export interface AdminStats {
     /** Олимпиады: чеки ждут проверки / анкеты без чека. */
     olympiadReceipts: number; olympiadNew: number;
   };
+  /** Анкеты/регистрации и консультации по проектам (приложение учитывается в AZ Group). */
+  byProject: { key: 'site' | 'atlantia' | 'fibonacci' | 'itecx' | 'ascora'; forms: { fresh: number; total: number }; leads: { fresh: number; total: number } }[];
+  itecxProgramId: number | null;
   leadsByDay: { date: string; count: number }[];
   /** Источники заявок за 30 дней: utm_source, иначе хост перехода, иначе «direct». */
   leadsBySource: { source: string; count: number }[];

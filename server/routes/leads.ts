@@ -1,12 +1,16 @@
-/** POST /api/leads — заявка с формы сайта. */
+/**
+ * POST /api/leads — заявка с формы azgroup.kz и сайтов проектов (Atlantia, Fibonacci, ITECX, Ascora; CORS).
+ * Проект определяется по Origin, а не по телу запроса: так заявки раскладываются в админке по сайтам.
+ */
 import { Hono } from 'hono';
+import { cors } from 'hono/cors';
 import { and, count, eq, gt, sql } from 'drizzle-orm';
 import type { AppEnv } from '../types.js';
 import { db, schema } from '../db/client.js';
 import { ApiFail, assertJson, body } from '../lib/http.js';
 import { log } from '../lib/logger.js';
 import { clientIp, hashIp } from '../lib/ratelimit.js';
-import { leadInput, PD_CONSENT_VERSION, type LeadUtm } from '../../shared/schemas.js';
+import { leadInput, leadSourceByOrigin, PD_CONSENT_VERSION, type LeadUtm } from '../../shared/schemas.js';
 import { LANGS, type Lang } from '../../shared/i18n.js';
 
 const LIMIT = 5;
@@ -58,6 +62,13 @@ export function isUndefinedColumn(e: unknown): boolean {
 
 const r = new Hono<AppEnv>();
 
+r.use('*', cors({
+  origin: o => (leadSourceByOrigin(o) ? o : null),
+  allowMethods: ['POST', 'OPTIONS'],
+  allowHeaders: ['Content-Type'],
+  maxAge: 600,
+}));
+
 r.post('/', async c => {
   // Ловушка для ботов: делаем вид, что всё хорошо, но не сохраняем. Проверяем до валидации,
   // иначе схема (website: max 0) выдала бы боту 422 и подсказала, в чём дело.
@@ -68,7 +79,9 @@ r.post('/', async c => {
   }
   const input = await body(c, leadInput); // Hono кэширует разобранное тело, повторное чтение безопасно
 
+  const origin = c.req.header('origin') ?? '';
   const lead = {
+    source: leadSourceByOrigin(origin) ?? 'site',
     name: line(input.name),
     phone: line(input.phone),
     topic: line(input.topic),

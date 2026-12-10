@@ -118,3 +118,28 @@ describe('POST /api/leads', () => {
     expect(await findByName(name)).toHaveLength(1);
   });
 });
+
+describe('POST /api/leads с сайтов проектов', () => {
+  const send = (name: string, origin: string) => new Client().post('/leads', valid(name), { csrf: false, headers: { host: 'www.azgroup.kz', origin } });
+  const sourceOf = async (name: string) => (await db().select().from(schema.leads).where(eq(schema.leads.name, name)))[0]?.source;
+
+  it.each([
+    ['atlantia', 'https://atlantia-olympiads.kz'],
+    ['fibonacci', 'https://www.fibonacci-olympiads.kz'],
+    ['itecx', 'https://itecx.kz'],
+    ['ascora', 'https://www.ascora.education'],
+  ])('%s: проект определяется по Origin и разрешён CORS', async (source, origin) => {
+    const name = `Проект ${source} ${Date.now()}`;
+    const res = await send(name, origin);
+    expect(res.status).toBe(201);
+    expect(res.headers.get('access-control-allow-origin')).toBe(origin);
+    expect(await sourceOf(name)).toBe(source);
+  });
+
+  it('чужой домен не получает CORS и не может назваться проектом', async () => {
+    const name = `Чужой ${Date.now()}`;
+    const res = await send(name, 'https://ascora.education.evil.kz');
+    expect(res.headers.get('access-control-allow-origin')).toBeNull();
+    expect(await sourceOf(name)).toBe('site');
+  });
+});

@@ -1,7 +1,7 @@
 /** Заявки с сайта: вкладки статусов, поиск, таблица, карточка заявки, выгрузка в Excel, массовые действия. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCheck, Copy, Download, Inbox, MessageCircle, RefreshCw, X } from 'lucide-react';
-import { LEAD_STATUSES, type LeadDTO } from '@shared/schemas';
+import { isLeadSource, LEAD_SOURCE_LABELS, LEAD_SOURCES, LEAD_STATUSES, type LeadDTO } from '@shared/schemas';
 import { api } from '../api';
 import { useAdminRoute } from '../router';
 import { useAuth } from '../auth';
@@ -27,9 +27,8 @@ const isTab = (v: string | null): v is Tab => v === 'all' || (LEAD_STATUSES as r
 
 type Source = 'all' | LeadDTO['source'];
 const SOURCES: { value: Source; label: string }[] = [
-  { value: 'all', label: 'Все источники' },
-  { value: 'site', label: 'Сайт' },
-  { value: 'app', label: 'Приложение' },
+  { value: 'all', label: 'Все проекты' },
+  ...LEAD_SOURCES.map(s => ({ value: s as Source, label: LEAD_SOURCE_LABELS[s] })),
 ];
 
 function leadsQuery(tab: Tab, q: string, source: Source, extra: Record<string, string | number> = {}) {
@@ -51,7 +50,7 @@ export default function LeadsPage() {
   const tab: Tab = isTab(rawTab) ? rawTab : 'new';
   const q = query.get('q') ?? '';
   const rawSource = query.get('source');
-  const source: Source = rawSource === 'app' || rawSource === 'site' ? rawSource : 'all';
+  const source: Source = isLeadSource(rawSource) ? rawSource : 'all';
   const page = Math.max(1, Number(query.get('page')) || 1);
 
   const [rows, setRows] = useState<LeadDTO[] | null>(null);
@@ -147,7 +146,7 @@ export default function LeadsPage() {
     },
     {
       key: 'name', header: 'Имя', primary: true,
-      render: l => <span className="ops-name">{l.name}{l.source === 'app' && <span className="ops-src-app">Приложение</span>}<small>{l.topic}</small></span>,
+      render: l => <span className="ops-name">{l.name}{l.source !== 'site' && <span className="ops-src-app">{LEAD_SOURCE_LABELS[l.source]}</span>}<small>{l.topic}</small></span>,
     },
     {
       key: 'createdAt', header: 'Дата',
@@ -190,7 +189,7 @@ export default function LeadsPage() {
     <>
       <PageHeader
         title="Заявки"
-        description="Заявки с форм сайта и из приложения AZ Group. Нажмите на строку, чтобы открыть заявку, сменить статус и оставить заметку."
+        description="Консультации и записи со всех сайтов (AZ Group, Atlantia, Fibonacci, ITECX, Ascora) и из приложения. Нажмите на строку, чтобы открыть заявку, сменить статус и оставить заметку."
         actions={(
           <>
             <IconButton icon={RefreshCw} label="Обновить" variant="ghost" onClick={refreshAll} loading={loading && !!rows} />
@@ -210,7 +209,7 @@ export default function LeadsPage() {
             options={TABS.map(t => ({ ...t, count: counts[t.value] }))}
           />
           <Segmented
-            label="Источник заявок"
+            label="Проект"
             value={source}
             onChange={v => setQuery({ source: v === 'all' ? null : v, page: null })}
             options={SOURCES}
