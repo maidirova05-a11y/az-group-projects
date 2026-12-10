@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PD_CONSENT_VERSION } from '../shared/schemas';
 import { eq, sql } from 'drizzle-orm';
 import { asOwner, Client, db, expectJson, schema, uniq } from './helpers';
@@ -7,6 +7,35 @@ const valid = (name: string) => ({ name, phone: '+7 (701) 123-45-67', topic: 'Fi
 const findByName = (name: string) => db().select().from(schema.leads).where(eq(schema.leads.name, name));
 
 describe('POST /api/leads', () => {
+  it('sends a copy to Bitrix24 once, into the pipeline of the site; CRM failure does not break the form', async () => {
+    const calls: { url: string; fields: Record<string, unknown> }[] = [];
+    vi.stubEnv('BITRIX_WEBHOOK_URL', 'https://crm.example/rest/1/code');
+    vi.stubGlobal('fetch', async (url: string, init: { body: string }) => {
+      calls.push({ url, fields: JSON.parse(init.body).fields });
+      return new Response(JSON.stringify({ result: 7 }), { status: 200 });
+    });
+    try {
+      const name = uniq('Crm');
+      const headers = { origin: 'https://itecx.kz' };
+      const client = new Client();
+      expect((await client.post('/leads', valid(name), { csrf: false, headers })).status).toBe(201);
+      await vi.waitFor(() => expect(calls).toHaveLength(2));
+      expect(calls.map(c => c.url)).toEqual(['https://crm.example/rest/1/code/crm.contact.add.json', 'https://crm.example/rest/1/code/crm.deal.add.json']);
+      expect(calls[1].fields).toMatchObject({ CATEGORY_ID: 17, CONTACT_ID: 7 });
+      // повторная отправка той же заявки не создаёт вторую сделку
+      expect((await client.post('/leads', valid(name), { csrf: false, headers })).status).toBe(201);
+      expect(calls).toHaveLength(2);
+
+      vi.stubGlobal('fetch', async () => { throw new Error('down'); });
+      const other = uniq('Crm');
+      expect((await new Client().post('/leads', valid(other), { csrf: false })).status).toBe(201);
+      expect(await findByName(other)).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('accepts a valid lead: 201 { ok: true } and stores it with status new and ipHash', async () => {
     const name = uniq('Lead');
     const res = await new Client().post('/leads', valid(name), { csrf: false });
