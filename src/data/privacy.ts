@@ -48,7 +48,6 @@ export const privacy: Record<Lang, OfferText> = {
       { t: 'p', x: '6.1. Мы не продаём персональные данные и не передаём их для рекламы.' },
       { t: 'p', x: '6.2. Данные могут передаваться организаторам и партнёрам мероприятия, в котором вы участвуете, только в объёме, необходимом для участия, и только с согласия субъекта или его законного представителя. При регистрации на международный этап данные участника и контакты законного представителя передаются иностранному организатору этапа, в том числе за пределы Республики Казахстан, — только с отдельного согласия, в соответствии со статьёй 16 Закона «О персональных данных и их защите».' },
       { t: 'p', x: '6.2-1. Фамилия и имя участника, класс, школа, город, направление, баллы, место и награда публикуются в таблицах результатов на сайтах олимпиад и в сервисе проверки дипломов и сертификатов (https://www.azgroup.kz/verify) — это предусмотрено согласием. Телефоны, e-mail и загруженные файлы не публикуются.' },
-      { t: 'p', x: '6.2-2. Копии заявок с форм консультации и записи на сайтах Atlantia, Fibonacci и Ascora передаются в сервисы учёта обращений Битрикс24, а с сайта Ascora — также в Google Таблицы (Google LLC). Серверы этих сервисов могут находиться за пределами Республики Казахстан.' },
       { t: 'p', x: '6.3. Данные могут быть предоставлены государственным органам в случаях и порядке, установленных законом.' },
 
       { t: 'h', x: '7. Сроки хранения' },
@@ -112,7 +111,6 @@ export const privacy: Record<Lang, OfferText> = {
       { t: 'p', x: '6.1. Біз дербес деректерді сатпаймыз және жарнама үшін бермейміз.' },
       { t: 'p', x: '6.2. Деректер сіз қатысатын іс-шараның ұйымдастырушылары мен әріптестеріне тек қатысу үшін қажетті көлемде және тек субъектінің немесе оның заңды өкілінің келісімімен берілуі мүмкін. Халықаралық кезеңге тіркелген кезде қатысушының деректері мен заңды өкілдің байланыс деректері кезеңнің шетелдік ұйымдастырушысына, оның ішінде Қазақстан Республикасының шегінен тыс жерге — тек жеке келісіммен, «Дербес деректер және оларды қорғау туралы» Заңның 16-бабына сәйкес беріледі.' },
       { t: 'p', x: '6.2-1. Қатысушының тегі мен аты, сыныбы, мектебі, қаласы, бағыты, ұпайлары, орны мен марапаты олимпиада сайттарындағы нәтижелер кестелерінде және дипломдар мен сертификаттарды тексеру қызметінде (https://www.azgroup.kz/kk/verify) жарияланады — бұл келісімде көзделген. Телефондар, e-mail және жүктелген файлдар жарияланбайды.' },
-      { t: 'p', x: '6.2-2. Atlantia, Fibonacci және Ascora сайттарындағы кеңес алу және жазылу формаларынан түскен өтінімдердің көшірмелері Битрикс24 сервисіне, ал Ascora сайтынан — Google Кестелерге (Google LLC) де беріледі. Бұл сервистердің серверлері Қазақстан Республикасынан тыс жерде орналасуы мүмкін.' },
       { t: 'p', x: '6.3. Деректер мемлекеттік органдарға заңда белгіленген жағдайда және тәртіппен берілуі мүмкін.' },
 
       { t: 'h', x: '7. Сақтау мерзімдері' },
@@ -176,7 +174,6 @@ export const privacy: Record<Lang, OfferText> = {
       { t: 'p', x: '6.1. We do not sell personal data or share it for advertising.' },
       { t: 'p', x: '6.2. Data may be passed to the organisers and partners of the event you take part in only to the extent necessary for participation and only with the consent of the data subject or their legal representative. When registering for an international stage, the participant\'s data and the legal representative\'s contact details are transferred to the foreign organiser of that stage, including outside the Republic of Kazakhstan, only with separate consent and in accordance with Article 16 of the Law "On Personal Data and Their Protection".' },
       { t: 'p', x: '6.2-1. The participant\'s name, grade, school, city, track, score, place and award are published in the results tables on the olympiad websites and in the diploma and certificate verification service (https://www.azgroup.kz/en/verify), as provided for in the consent. Phone numbers, e-mail addresses and uploaded files are not published.' },
-      { t: 'p', x: '6.2-2. Copies of requests from the consultation and enrolment forms on the Atlantia, Fibonacci and Ascora websites are sent to the Bitrix24 request-tracking service and, from the Ascora website, also to Google Sheets (Google LLC). The servers of these services may be located outside the Republic of Kazakhstan.' },
       { t: 'p', x: '6.3. Data may be provided to government authorities in the cases and manner established by law.' },
 
       { t: 'h', x: '7. Retention' },
