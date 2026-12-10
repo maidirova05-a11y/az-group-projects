@@ -7,7 +7,7 @@
  */
 import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { CircleCheck, CreditCard, Loader2, MessageCircle, Send, UserPlus } from 'lucide-react';
-import { GRADES, isAbroadPlace, type ApiError, type EventDTO, type ProgramDTO, type RegistrationCreated } from '@shared/schemas';
+import { CATEGORY_PROGRAMS, GRADE_CATEGORIES, GRADES, isAbroadPlace, isGradeCategory, type ApiError, type EventDTO, type ProgramDTO, type RegistrationCreated } from '@shared/schemas';
 import { PageTitle, Panel } from '../components/ui';
 import { useContent, useContentStatus } from '../content/useContent';
 import { eventStatus, toISODate } from '../content/calendar';
@@ -69,10 +69,19 @@ export default function Register({ query }: { query: URLSearchParams }) {
   const amount = event?.price ?? null;
   // Мероприятие за рубежом: данные уйдут иностранному организатору — нужно отдельное согласие (ст. 16 Закона о ПД).
   const abroad = !!event && isAbroadPlace(event.place);
+  // Олимпиады (CATEGORY_PROGRAMS): вместо класса — категория 1–5.
+  const byCategory = !!program && CATEGORY_PROGRAMS.includes(program.slug);
+  const gradeOptions = GRADES.filter(g => isGradeCategory(g) === byCategory);
 
   const set = (f: Field) => (e: { target: { value: string } }) => {
     const value = e.target.value;
-    setValues(v => ({ ...v, [f]: value, ...(f === 'programId' ? { eventId: '' } : {}) }));
+    setValues(v => {
+      if (f !== 'programId') return { ...v, [f]: value };
+      // Сменили мероприятие: класс/категория из другого списка сбрасывается.
+      const p = open.find(x => String(x.id) === value);
+      const cat = !!p && CATEGORY_PROGRAMS.includes(p.slug);
+      return { ...v, programId: value, eventId: '', grade: v.grade && isGradeCategory(v.grade) !== cat ? '' : v.grade };
+    });
     if (errors[f]) setErrors(({ [f]: _, ...rest }) => rest);
   };
 
@@ -81,7 +90,7 @@ export default function Register({ query }: { query: URLSearchParams }) {
     if (!program) out.programId = T.errors.programId;
     if (program && events.some(e => e.startDate) && !values.eventId) out.eventId = T.errors.eventId;
     if (!values.participantName.trim()) out.participantName = T.errors.participantName;
-    if (!values.grade) out.grade = T.errors.grade;
+    if (!values.grade) out.grade = byCategory ? T.errors.category : T.errors.grade;
     if (!values.city.trim()) out.city = T.errors.city;
     const phone = values.phone.trim();
     if (!PHONE_RE.test(phone) || phone.replace(/\D/g, '').length < 10) out.phone = T.errors.phone;
@@ -194,7 +203,7 @@ export default function Register({ query }: { query: URLSearchParams }) {
     <label htmlFor={`${uid}-${f}`}><span>{text}{optional && <> <em className="optional">{T.optional}</em></>}</span></label>
   );
   const sending = status.kind === 'sending';
-  const gradeName = (g: string) => (g === 'teacher' ? T.gradeTeacher : g === 'other' ? T.gradeOther : T.gradeN(g));
+  const gradeName = (g: string) => (isGradeCategory(g) ? T.categoryN(GRADE_CATEGORIES[g][0], GRADE_CATEGORIES[g][1]) : g === 'teacher' ? T.gradeTeacher : g === 'other' ? T.gradeOther : T.gradeN(g));
   const eventName = (e: EventDTO) => `${e.label} · ${e.place}${e.price != null ? ` · ${e.price ? price(e.price) : t.events.free}` : ''}`;
 
   return (
@@ -235,10 +244,10 @@ export default function Register({ query }: { query: URLSearchParams }) {
             </div>
             <div className="reg-row">
               <div className="field">
-                {label('grade', T.grade)}
+                {label('grade', byCategory ? T.category : T.grade)}
                 <select {...fieldProps('grade')} required aria-required="true">
-                  <option value="">{T.gradePlaceholder}</option>
-                  {GRADES.map(g => <option key={g} value={g}>{gradeName(g)}</option>)}
+                  <option value="">{byCategory ? T.categoryPlaceholder : T.gradePlaceholder}</option>
+                  {gradeOptions.map(g => <option key={g} value={g}>{gradeName(g)}</option>)}
                 </select>
                 {err('grade')}
               </div>

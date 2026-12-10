@@ -120,7 +120,10 @@ describe('Atlantia/Fibonacci registrations go to the olympiad section', () => {
 
   it('republic date: stored as olympiad questionnaire (not in registrations), Kaspi link, receipt via receiptUrl', async () => {
     const { program, event } = await fibonacciEvent();
-    const body = valid(program.id, event.id);
+    // Олимпиада: класс не принимается — нужна категория.
+    const byGrade = await expectJson(await new Client().post('/registrations', valid(program.id, event.id), { csrf: false }), 422);
+    expect(Object.keys(byGrade.error.fields)).toEqual(['grade']);
+    const body = { ...valid(program.id, event.id), grade: 'cat2' as const };
     const res = await expectJson(await new Client().post('/registrations', body, { csrf: false }), 201);
     expect(res).toMatchObject({ ok: true, amount: 25000, paymentUrl: program.paymentUrl, receiptUrl: `/api/olympiad/registrations/${res.id}/receipt` });
     expect(await byName(body.participantName)).toHaveLength(0);
@@ -130,7 +133,7 @@ describe('Atlantia/Fibonacci registrations go to the olympiad section', () => {
       offer: 'azgroup.kz/register', lang: 'kk', status: 'new',
     });
     const answers = Object.fromEntries(row.answers.map(a => [a.key, a.value]));
-    expect(answers).toMatchObject({ amount: '25 000 ₸', grade: '7 класс', school: 'Школа №1', city: 'Астана', subjects: 'математика', contact_name: 'Родитель', comment: 'Тест' });
+    expect(answers).toMatchObject({ amount: '25 000 ₸', category: 'Категория 2 (5–6 классы)', school: 'Школа №1', city: 'Астана', subjects: 'математика', contact_name: 'Родитель', comment: 'Тест' });
     expect(answers.event).toContain(event.label);
 
     expect((await upload(`/api/registrations/${res.id}/receipt`, res.receiptToken)).status).toBe(403);

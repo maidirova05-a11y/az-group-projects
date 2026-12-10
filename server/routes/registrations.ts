@@ -19,7 +19,7 @@ import type { AppEnv } from '../types.js';
 import { db, schema } from '../db/client.js';
 import { ApiFail, assertJson, body, idParam } from '../lib/http.js';
 import { clientIp, hashIp } from '../lib/ratelimit.js';
-import { AZGROUP_REGISTER_OFFER, isAbroadPlace, PD_CONSENT_VERSION, registrationInput, type OlympiadSite, type OlympiadStage, type OlympiadTrack, type RegistrationCreated } from '../../shared/schemas.js';
+import { AZGROUP_REGISTER_OFFER, CATEGORY_PROGRAMS, gradeRu, isGradeCategory, isAbroadPlace, PD_CONSENT_VERSION, registrationInput, type OlympiadSite, type OlympiadStage, type OlympiadTrack, type RegistrationCreated } from '../../shared/schemas.js';
 import { hashToken, newToken, readReceiptUpload, storeReceipt, tokenMatches } from '../lib/receipts.js';
 import { saveOlympiadRegistration } from './olympiad.js';
 import { REG_WINDOW_MINUTES, saveRegistration } from '../lib/registration-store.js';
@@ -42,7 +42,6 @@ export const OLYMPIAD_PROGRAMS: Readonly<Record<string, { site: OlympiadSite; tr
 /** Места проведения в Казахстане (и онлайн) — республиканский этап; любое другое место — международный. */
 export const stageForPlace = (place: string): OlympiadStage => (isAbroadPlace(place) ? 'international' : 'republic');
 
-const gradeText = (g: string) => (g === 'teacher' ? 'Педагог' : g === 'other' ? 'Другое' : `${g} класс`);
 const money = (n: number | null) => (n == null ? '' : `${n.toLocaleString('ru-RU').replace(/\u00a0/g, ' ')} ₸`);
 
 const r = new Hono<AppEnv>();
@@ -97,6 +96,10 @@ r.post('/', async c => {
   // Мероприятие за рубежом: данные передаются иностранному организатору — нужно отдельное согласие (ст. 16 Закона о ПД).
   if (isAbroadPlace(reg.place) && !reg.crossBorderConsent) fields.crossBorder = 'Для мероприятия за рубежом нужно согласие на передачу данных организатору';
   if (!reg.city) fields.city = 'Город: обязательно';
+  // Олимпиады: категория вместо класса; остальные программы: класс.
+  if (CATEGORY_PROGRAMS.includes(program.slug) !== isGradeCategory(reg.grade)) {
+    fields.grade = CATEGORY_PROGRAMS.includes(program.slug) ? 'Выберите категорию' : 'Выберите класс';
+  }
   if (Object.keys(fields).length) throw new ApiFail(422, 'validation', 'Проверьте поля формы', fields);
 
   const ipHash = hashIp(clientIp(c));
@@ -118,7 +121,7 @@ r.post('/', async c => {
       answers: [
         answer('event', 'Мероприятие', [reg.programName, [reg.eventLabel, reg.place].filter(Boolean).join(', ')].filter(Boolean).join(' — ')),
         answer('amount', 'Стоимость', money(reg.amount)),
-        answer('grade', 'Класс', gradeText(reg.grade)),
+        answer(isGradeCategory(reg.grade) ? 'category' : 'grade', isGradeCategory(reg.grade) ? 'Категория' : 'Класс', gradeRu(reg.grade)),
         answer('school', 'Школа', reg.school),
         answer('city', 'Город', reg.city),
         answer('subjects', 'Предметы', reg.subjects),
