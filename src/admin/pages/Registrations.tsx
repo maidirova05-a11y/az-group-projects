@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Copy, Download, FileText, MessageCircle, Phone, RefreshCw, Save, Trash2 } from 'lucide-react';
-import { isAbroadPlace, REGISTRATION_STATUSES, registrationUpdate, type ProgramDTO, type RegistrationDTO } from '@shared/schemas';
+import { gradeRu, isAbroadPlace, isGradeCategory, REGISTRATION_STATUSES, registrationUpdate, type ProgramDTO, type RegistrationDTO } from '@shared/schemas';
 import { api } from '../api';
 import { useAdminRoute } from '../router';
 import { useAuth } from '../auth';
@@ -26,7 +26,7 @@ const TABS: { value: Tab; label: string }[] = [
 ];
 const LIMIT = 30;
 const isTab = (v: string | null): v is Tab => v === 'all' || (REGISTRATION_STATUSES as readonly string[]).includes(v ?? '');
-const gradeLabel = (g: string) => (g === 'teacher' ? 'Педагог' : g === 'other' ? 'Другое' : `${g} класс`);
+const gradeLabel = gradeRu;
 const money = (n: number | null) => (n == null ? '—' : n === 0 ? 'Бесплатно' : `${new Intl.NumberFormat('ru-RU').format(n)} ₸`);
 
 function RegPill({ status }: { status: Status }) {
@@ -89,7 +89,7 @@ function RegistrationDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: Regis
         <dt>Мероприятие</dt><dd>{reg.programName}</dd>
         <dt>Дата и место</dt><dd>{[reg.eventLabel, reg.place].filter(Boolean).join(' · ') || 'дату уточнить'}</dd>
         <dt>Стоимость</dt><dd>{money(reg.amount)}</dd>
-        <dt>Класс</dt><dd>{gradeLabel(reg.grade)}</dd>
+        <dt>{isGradeCategory(reg.grade) ? 'Категория' : 'Класс'}</dt><dd>{gradeLabel(reg.grade)}</dd>
         <dt>Школа</dt><dd>{reg.school || '—'}</dd>
         <dt>Город</dt><dd>{reg.city}</dd>
         {reg.subjects && <><dt>Предметы</dt><dd>{reg.subjects}</dd></>}

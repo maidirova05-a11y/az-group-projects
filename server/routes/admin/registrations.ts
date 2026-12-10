@@ -10,7 +10,7 @@ import { db, schema } from '../../db/client.js';
 import { ApiFail, body, idParam, notFound } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
 import { requireOwner } from '../../auth/middleware.js';
-import { REGISTRATION_STATUSES, registrationUpdate, type ReceiptDTO, type RegistrationDTO } from '../../../shared/schemas.js';
+import { gradeRu, REGISTRATION_STATUSES, registrationUpdate, type ReceiptDTO, type RegistrationDTO } from '../../../shared/schemas.js';
 import { receiptsFor } from '../../lib/receipts.js';
 import { LANGS, type Lang } from '../../../shared/i18n.js';
 import { csvCell, leadSource } from './leads.js';
@@ -81,12 +81,11 @@ const almaty = new Intl.DateTimeFormat('sv-SE', {
 });
 const almatyDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Almaty', year: 'numeric', month: '2-digit', day: '2-digit' });
 const STATUS_RU: Record<string, string> = { new: 'новая', confirmed: 'подтверждена', paid: 'оплачена', cancelled: 'отменена', spam: 'спам' };
-const gradeRu = (g: string) => (g === 'teacher' ? 'педагог' : g === 'other' ? 'другое' : `${g} класс`);
 
 r.get('/export.csv', requireOwner, async c => {
   const where = filters(c.req.query('status'), c.req.query('program'), c.req.query('q'));
   const rows = await db().select(cols).from(t).where(where).orderBy(desc(t.createdAt), desc(t.id));
-  const header = ['id', 'дата', 'программа', 'дата/этап', 'место', 'участник', 'класс', 'школа', 'город', 'предметы',
+  const header = ['id', 'дата', 'программа', 'дата/этап', 'место', 'участник', 'класс / категория', 'школа', 'город', 'предметы',
     'контактное лицо', 'телефон', 'e-mail', 'стоимость', 'комментарий', 'язык', 'источник', 'статус', 'чек загружен', 'заметка'];
   const lines = [header.join(';')];
   for (const x of rows) {

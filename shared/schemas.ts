@@ -37,8 +37,18 @@ export const CATEGORIES = ['science', 'robotics', 'international'] as const;
 export const PARTNER_GROUPS = ['schools', 'org', 'gov'] as const;
 export const LEAD_STATUSES = ['new', 'in_progress', 'done', 'spam'] as const;
 export const REGISTRATION_STATUSES = ['new', 'confirmed', 'paid', 'cancelled', 'spam'] as const;
-/** Класс участника: 1–12, педагог или другое. */
-export const GRADES = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', 'teacher', 'other'] as const;
+/** Класс участника: 1–12, педагог или другое; для олимпиад — категория cat1–cat5 (GRADE_CATEGORIES). */
+export const GRADES = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', 'teacher', 'other', 'cat1', 'cat2', 'cat3', 'cat4', 'cat5'] as const;
+/** Категории олимпиад: номер и классы. */
+export const GRADE_CATEGORIES = { cat1: ['1', '3–4'], cat2: ['2', '5–6'], cat3: ['3', '7–8'], cat4: ['4', '9–10'], cat5: ['5', '11–12'] } as const;
+export const isGradeCategory = (g: string): g is keyof typeof GRADE_CATEGORIES => Object.hasOwn(GRADE_CATEGORIES, g);
+/** Программы (slug), где вместо класса выбирают категорию (олимпиады Atlantia — предметы — и Fibonacci). */
+export const CATEGORY_PROGRAMS: readonly string[] = ['atlantia-science', 'fibonacci-math', 'fibonacci-robot'];
+/** Класс или категория по-русски — для админки, выгрузки и анкеты. */
+export const gradeRu = (g: string) => {
+  if (isGradeCategory(g)) { const [n, gr] = GRADE_CATEGORIES[g]; return `Категория ${n} (${gr} классы)`; }
+  return g === 'teacher' ? 'Педагог' : g === 'other' ? 'Другое' : `${g} класс`;
+};
 export const ADMIN_ROLES = ['owner', 'editor'] as const;
 
 // ---------- Переводы (kk/en) ----------
