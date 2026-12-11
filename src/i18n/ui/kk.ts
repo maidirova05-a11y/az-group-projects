@@ -166,7 +166,7 @@ export const kk: Dict = {
       techCup: { label: 'Astana Tech Cup чемпионаты', note: 'робототехника және дрондар' },
       camps: { label: 'Шетелдік лагерьлер мен алмасу', note: 'International Camp және Fibonacci Exchange Program' },
       onerlab: { label: 'OnerLab кескіндеме академиясы', note: '1–8 сыныптар, Астана' },
-      rcAcademy: { label: 'RoboCoach Academy', note: 'мұғалімдерді робототехникаға оқыту' },
+      rcAcademy: { label: 'RoboCoach International', note: 'мұғалімдерді робототехникаға оқыту' },
       rcCup: { label: 'RoboCoach Cup', note: 'мұғалімдерге арналған турнир' },
       bilimTalks: { label: 'Bilim Talks семинары', note: 'мұғалімдер мен білім беру ұйымдарына арналған' },
       attestation: { label: 'Педагогтерді аттестаттау', note: 'жобалар «Астана дарыны» тізілімінде' },
@@ -201,7 +201,7 @@ export const kk: Dict = {
     free: 'Тегін',
     freeLower: 'тегін',
 
-    groups: { science: 'Олимпиадалар және ғылым', robotics: 'Робототехника', international: 'Халықаралық бағдарламалар' },
+    groups: { science: 'Олимпиадалар және ғылыми конгресс', robotics: 'Робототехника', international: 'Шетелде оқу', partners: 'Серіктестерге арналған іс-шаралар' },
 
     viewLabel: 'Көрініс',
     viewCalendar: 'Күнтізбе',

@@ -33,7 +33,7 @@ const optionalUrl = safeHref().nullable().optional();
 const text = (max: number, label = 'Поле') => z.string().trim().max(max, `${label}: не длиннее ${max} символов`);
 const required = (max: number, label = 'Поле') => text(max, label).min(1, `${label}: обязательно`);
 
-export const CATEGORIES = ['science', 'robotics', 'international'] as const;
+export const CATEGORIES = ['science', 'robotics', 'international', 'partners'] as const;
 export const PARTNER_GROUPS = ['schools', 'org', 'gov'] as const;
 export const LEAD_STATUSES = ['new', 'in_progress', 'done', 'spam'] as const;
 export const REGISTRATION_STATUSES = ['new', 'confirmed', 'paid', 'cancelled', 'spam'] as const;

@@ -7,9 +7,10 @@ export { PROGRAM_COLORS, pickProgramColor, todayISO, type EventStatus } from '@s
 export type Category = (typeof CATEGORIES)[number];
 
 export const CATEGORY_LABELS: Record<Category, string> = {
-  science: 'Олимпиады и наука',
+  science: 'Олимпиады и научный конгресс',
   robotics: 'Робототехника',
-  international: 'Международные программы',
+  international: 'Обучение за рубежом',
+  partners: 'Мероприятия для партнёров',
 };
 
 export const CATEGORY_OPTIONS = (Object.keys(CATEGORY_LABELS) as Category[]).map(value => ({ value, label: CATEGORY_LABELS[value] }));
