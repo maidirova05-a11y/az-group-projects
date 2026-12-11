@@ -162,6 +162,13 @@
       "when": 1796906792432,
       "tag": "0022_fibonacci_finals",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796988646069,
+      "tag": "0023_calendar_2026_2027",
+      "breakpoints": true
     }
   ]
 }

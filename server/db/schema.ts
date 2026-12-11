@@ -11,7 +11,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 export const adminRole = pgEnum('admin_role', ['owner', 'editor']);
-export const programCategory = pgEnum('program_category', ['science', 'robotics', 'international']);
+export const programCategory = pgEnum('program_category', ['science', 'robotics', 'international', 'partners']);
 export const partnerGroup = pgEnum('partner_group', ['schools', 'org', 'gov']);
 export const projectKind = pgEnum('project_kind', ['site', 'program']);
 export const leadStatus = pgEnum('lead_status', ['new', 'in_progress', 'done', 'spam']);

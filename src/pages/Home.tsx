@@ -28,7 +28,7 @@ const AUDIENCE: Record<Audience, AudTile[]> = {
     { key: 'onerlab', href: 'https://onerlab.kz', Icon: Palette },
   ],
   teachers: [
-    { key: 'rcAcademy', to: '/events?q=RoboCoach Academy', Icon: GraduationCap },
+    { key: 'rcAcademy', to: '/events?q=RoboCoach International', Icon: GraduationCap },
     { key: 'rcCup', to: '/events?q=RoboCoach Cup', Icon: Medal },
     { key: 'bilimTalks', to: '/projects#bilim-talks', Icon: Presentation },
     { key: 'attestation', to: '/faq', Icon: BadgeCheck },

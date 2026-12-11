@@ -166,7 +166,7 @@ export const en: Dict = {
       techCup: { label: 'Astana Tech Cup Championship', note: 'robotics and drones' },
       camps: { label: 'Camps and exchange abroad', note: 'International Camp and Fibonacci Exchange Program' },
       onerlab: { label: 'OnerLab Painting Academy', note: 'grades 1–8, Astana' },
-      rcAcademy: { label: 'RoboCoach Academy', note: 'robotics training for teachers' },
+      rcAcademy: { label: 'RoboCoach International', note: 'robotics training for teachers' },
       rcCup: { label: 'RoboCoach Cup', note: 'a tournament for teachers' },
       bilimTalks: { label: 'Bilim Talks seminar', note: 'for teachers and educational organisations' },
       attestation: { label: 'Teacher certification', note: 'projects listed in the “Astana Daryny” register' },
@@ -201,7 +201,7 @@ export const en: Dict = {
     free: 'Free',
     freeLower: 'free',
 
-    groups: { science: 'Olympiads and science', robotics: 'Robotics', international: 'International programmes' },
+    groups: { science: 'Olympiads and science congress', robotics: 'Robotics', international: 'Study abroad', partners: 'Events for partners' },
 
     viewLabel: 'View',
     viewCalendar: 'Calendar',

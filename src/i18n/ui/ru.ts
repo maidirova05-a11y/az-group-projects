@@ -176,7 +176,7 @@ export const ru = {
       techCup: { label: 'Чемпионат Astana Tech Cup', note: 'робототехника и дроны' },
       camps: { label: 'Зарубежные лагеря и обмен', note: 'International Camp и Fibonacci Exchange Program' },
       onerlab: { label: 'Академия живописи OnerLab', note: '1–8 классы, Астана' },
-      rcAcademy: { label: 'RoboCoach Academy', note: 'обучение учителей робототехнике' },
+      rcAcademy: { label: 'RoboCoach International', note: 'обучение учителей робототехнике' },
       rcCup: { label: 'RoboCoach Cup', note: 'турнир для учителей' },
       bilimTalks: { label: 'Семинар Bilim Talks', note: 'для учителей и организаций образования' },
       attestation: { label: 'Аттестация педагогов', note: 'проекты в реестре «Астана дарыны»' },
@@ -211,7 +211,7 @@ export const ru = {
     free: 'Бесплатно',
     freeLower: 'бесплатно',
 
-    groups: { science: 'Олимпиады и наука', robotics: 'Робототехника', international: 'Международные программы' },
+    groups: { science: 'Олимпиады и научный конгресс', robotics: 'Робототехника', international: 'Обучение за рубежом', partners: 'Мероприятия для партнёров' },
 
     viewLabel: 'Вид',
     viewCalendar: 'Календарь',

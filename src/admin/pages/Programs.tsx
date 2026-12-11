@@ -58,7 +58,7 @@ export default function ProgramsPage() {
   };
 
   const counts = useMemo(() => {
-    const c: Record<Filter, number> = { all: 0, science: 0, robotics: 0, international: 0 };
+    const c: Record<Filter, number> = { all: 0, science: 0, robotics: 0, international: 0, partners: 0 };
     programs?.forEach(p => { c.all++; c[p.category]++; });
     return c;
   }, [programs]);
