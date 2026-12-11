@@ -33,7 +33,7 @@ const t: ContentTranslationSource = {
     'itecx#3': { label: '2027 жылғы 24 қыркүйек · республикалық іріктеу', place: 'Астана' },
     'itecx#4': { label: '2027 жылғы 1–5 желтоқсан · халықаралық кезең', place: 'Рим' },
 
-    'atlantia-stem#0': { label: '2026 жылғы желтоқсан · Антальядағы Еуразиялық кезеңге квоталар', place: 'Онлайн' },
+    'atlantia-stem#0': { label: '2026 жылғы желтоқсан', place: 'Онлайн' },
     'atlantia-stem#1': { label: '2027 жылғы 16–20 қаңтар', place: 'Анталья' },
     'atlantia-stem#2': { label: '2027 жылғы 26–30 мамыр', place: 'Барселона' },
 

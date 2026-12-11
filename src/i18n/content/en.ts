@@ -33,7 +33,7 @@ const t: ContentTranslationSource = {
     'itecx#3': { label: '24 September 2027 · national selection', place: 'Astana' },
     'itecx#4': { label: '1–5 December 2027 · international stage', place: 'Rome' },
 
-    'atlantia-stem#0': { label: 'December 2026 · quotas for the Eurasian stage in Antalya', place: 'Online' },
+    'atlantia-stem#0': { label: 'December 2026', place: 'Online' },
     'atlantia-stem#1': { label: '16–20 January 2027', place: 'Antalya' },
     'atlantia-stem#2': { label: '26–30 May 2027', place: 'Barcelona' },
 

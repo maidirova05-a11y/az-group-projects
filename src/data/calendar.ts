@@ -25,7 +25,7 @@ export const calendarPrograms: CalendarProgram[] = [
   { id: 'itecx', name: 'ITECX', subtitle: 'Научный конгресс', category: 'science', color: '#037f7a', projectSlug: 'itecx',
     events: [month('Январь 2027', '2027-01', 'Баку'), date('13 марта 2027 · республиканский отбор', '2027-03-13'), date('21–25 апреля 2027 · международный этап', '2027-04-21', 'Анталья', '2027-04-25'), date('24 сентября 2027 · республиканский отбор', '2027-09-24'), date('1–5 декабря 2027 · международный этап', '2027-12-01', 'Рим', '2027-12-05')] },
   { id: 'atlantia-stem', name: 'Atlantia STEM', subtitle: 'Олимпиады по робототехнике', category: 'robotics', color: '#bf58e1', projectSlug: 'atlantia',
-    events: [month('Декабрь 2026 · квоты на Евразийский этап в Анталью', '2026-12', 'Онлайн'), date('16–20 января 2027', '2027-01-16', 'Анталья', '2027-01-20'), date('26–30 мая 2027', '2027-05-26', 'Барселона', '2027-05-30')] },
+    events: [month('Декабрь 2026', '2026-12', 'Онлайн'), date('16–20 января 2027', '2027-01-16', 'Анталья', '2027-01-20'), date('26–30 мая 2027', '2027-05-26', 'Барселона', '2027-05-30')] },
   { id: 'astana-tech-cup', name: 'Astana Tech Cup', subtitle: 'Чемпионат по робототехнике и дронам', category: 'robotics', color: '#2b6ae7', projectSlug: 'astanatechcup',
     events: [date('15–16 мая 2027', '2027-05-15', 'Астана', '2027-05-16'), month('Август 2027 · мировой финал', '2027-08', 'Китай')] },
   { id: 'fibonacci-robot', name: 'Fibonacci Robot', subtitle: 'International Robot Olympiad', category: 'robotics', color: '#ef4080',
