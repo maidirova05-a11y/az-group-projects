@@ -328,8 +328,8 @@ export const olympiadInput = z.object({
   /** Принятие оферты (в старой форме — одна галочка «оферта + согласие на обработку данных»). */
   consent: z.boolean().refine(v => v === true, 'Нужно принять условия оферты'),
   /**
-   * Отдельное согласие на обработку персональных данных (новая форма). Старая форма его не присылает —
-   * тогда анкета сохраняется с версией согласия CONSENT_LEGACY.
+   * Отдельное согласие на обработку персональных данных, обязательно (проверка ниже). optional — чтобы
+   * отсутствие поля и отказ давали одно понятное сообщение.
    */
   pdConsent: z.boolean().optional(),
   /** Согласие на трансграничную передачу — новая форма обязана прислать true для международного этапа. */
@@ -343,8 +343,8 @@ export const olympiadInput = z.object({
   /** Номера загруженных сертификатов команды (только для анкет из CERTIFICATE_FLOWS). */
   certificates: z.array(z.number().int().positive()).max(5, 'Не больше 5 сертификатов').optional(),
 }).superRefine((v, ctx) => {
-  // Анкеты олимпиад без отдельного согласия не принимаются. ITECX — пока по-старому: его сайт обновляется отдельно.
-  if (v.pdConsent === false || (v.site !== 'itecx' && v.pdConsent !== true)) ctx.addIssue({ code: 'custom', path: ['pdConsent'], message: 'Нужно согласие на обработку персональных данных' });
+  // Анкеты без отдельного согласия не принимаются ни с одного сайта.
+  if (v.pdConsent !== true) ctx.addIssue({ code: 'custom', path: ['pdConsent'], message: 'Нужно согласие на обработку персональных данных' });
   if (v.pdConsent && v.stage === 'international' && v.crossBorder !== true) ctx.addIssue({ code: 'custom', path: ['crossBorder'], message: CROSS_BORDER_MSG });
   const tracks: readonly string[] = OLYMPIAD_TRACKS[v.site];
   if (!tracks.includes(v.track)) ctx.addIssue({ code: 'custom', path: ['track'], message: 'Неизвестное направление' });

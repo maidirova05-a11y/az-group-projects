@@ -93,6 +93,8 @@ describe('POST /api/olympiad/registrations', () => {
     expect((await expectJson(await post(valid({ site: 'atlantia', track: 'robotics', stage: 'international', crossBorder: true })), 422)).error.code).toBe('certificates_required');
     await expectJson(await post(valid({ site: 'fibonacci', track: 'math' })), 201);
     await expectJson(await post(valid({ site: 'itecx', track: 'math' })), 422);
+    const noPd = await expectJson(await post(valid({ site: 'itecx', track: 'college', pdConsent: undefined }), freshIp(), 'https://itecx.kz'), 422);
+    expect(noPd.error.fields.pdConsent).toBeTruthy();
   });
 
   it('same questionnaire twice in 10 minutes keeps one row and rotates the token', async () => {
