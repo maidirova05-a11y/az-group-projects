@@ -86,6 +86,7 @@ export default function Home() {
           <Tile {...(links.registration.startsWith('/') ? { to: links.registration } : { href: links.registration })} Icon={FileText} label={t.tiles.registration} />
           <Tile to="/events" Icon={CalendarDays} label={t.tiles.calendar} />
           <Tile href={links.fibonacciResults} Icon={Award} label={t.tiles.results} />
+          {links.atlantiaResults && <Tile href={links.atlantiaResults} Icon={Medal} label={t.tiles.atlantiaResults} />}
           <Tile href={links.posterPdf} Icon={Download} label={t.tiles.poster} />
           <Tile to="/faq" Icon={Wallet} label={t.tiles.price} />
           <Tile to={`/events?programs=${FINALS_PROGRAMS.join(',')}`} Icon={Globe2} label={t.tiles.finals} />

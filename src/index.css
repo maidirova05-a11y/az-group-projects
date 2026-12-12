@@ -673,6 +673,8 @@ a.tile:hover .tile-icon { transform: scale(1.05); }
   .hero-banner { padding: 36px var(--space-4) var(--space-10); }
   .search-field { height: 50px; }
   .tile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  /* Нечётное число плиток: последняя — во всю ширину, без пустой ячейки рядом. */
+  .tile-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .tile { min-height: 128px; padding: 14px; gap: var(--space-3); }
   .tile-label { font-size: 13.5px; }
   .tile-icon { width: 40px; height: 40px; }

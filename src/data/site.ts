@@ -21,6 +21,8 @@ export const links = {
   registration: '/register',
   cabinet: '/register',
   fibonacciResults: 'https://drive.google.com/drive/folders/1F8kfK37kOgrlKFCQfgjTyAy5VVuTpIbh?usp=share_link',
+  /** Результаты Atlantia — раздел «Результаты» на сайте олимпиады. */
+  atlantiaResults: 'https://atlantia-olympiads.kz/results',
   posterPdf: '/calendar-2026-2027.pdf',
   /** Положение об олимпиадах (PDF): пусто — кнопка на сайте не показывается; ссылку задают в админке (Настройки → Ссылки). */
   regulationPdf: '',

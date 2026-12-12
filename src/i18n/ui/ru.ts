@@ -160,6 +160,7 @@ export const ru = {
       registration: 'Регистрация на олимпиаду',
       calendar: 'Календарь сезона 2026–2027',
       results: 'Результаты олимпиады Fibonacci',
+      atlantiaResults: 'Результаты олимпиады Atlantia',
       poster: 'Афиша сезона в PDF',
       price: 'Стоимость и условия участия',
       finals: 'Мировые финалы: Анталья, Рим, Барселона',

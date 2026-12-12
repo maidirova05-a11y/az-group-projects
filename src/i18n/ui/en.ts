@@ -150,6 +150,7 @@ export const en: Dict = {
       registration: 'Register for an olympiad',
       calendar: '2026–2027 season calendar',
       results: 'Fibonacci Olympiad results',
+      atlantiaResults: 'Atlantia Olympiad results',
       poster: 'Season poster (PDF)',
       price: 'Fees and terms of participation',
       finals: 'World finals: Antalya, Rome, Barcelona',
