@@ -147,6 +147,8 @@ export const contactsSetting = z.object({
 });
 export const linksSetting = z.object({
   registration: safeHrefOrEmpty(500), cabinet: safeHrefOrEmpty(500), fibonacciResults: safeHrefOrEmpty(1000),
+  // default — для строк настроек, сохранённых до появления плитки «Результаты Atlantia».
+  atlantiaResults: safeHrefOrEmpty(1000).default('https://atlantia-olympiads.kz/results'),
   posterPdf: safeHrefOrEmpty(500), regulationPdf: safeHrefOrEmpty(500).default(''), ifo: safeHrefOrEmpty(500), ifoCertificate: safeHrefOrEmpty(1000),
 });
 export const statsSetting = z.array(z.object({ value: required(40, 'Значение'), label: required(160, 'Подпись') })).max(12);
