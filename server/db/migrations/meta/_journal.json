@@ -169,6 +169,13 @@
       "when": 1796988646069,
       "tag": "0023_calendar_2026_2027",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797075046069,
+      "tag": "0024_instagram_news",
+      "breakpoints": true
     }
   ]
 }

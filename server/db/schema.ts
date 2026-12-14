@@ -111,10 +111,12 @@ export const news = pgTable('news', {
   externalUrl: text('external_url'),
   /** Номер новости на старом сайте (az-group.kz/news/<legacyId>) — для 301-редиректа старых адресов. */
   legacyId: integer('legacy_id'),
+  /** Номер публикации в Instagram @azgroup.kz — новость создана автоматически (server/lib/instagram-sync.ts). */
+  instagramId: text('instagram_id'),
   published: boolean('published').notNull().default(true),
   translations: translations<TranslatableFields['news']>(),
   ...timestamps,
-}, t => [index('news_date_idx').on(t.date), uniqueIndex('news_legacy_uq').on(t.legacyId)]);
+}, t => [index('news_date_idx').on(t.date), uniqueIndex('news_legacy_uq').on(t.legacyId), uniqueIndex('news_instagram_uq').on(t.instagramId)]);
 
 export const partners = pgTable('partners', {
   id: serial('id').primaryKey(),
@@ -257,6 +259,13 @@ export const certificates = pgTable('certificates', {
 }, t => [uniqueIndex('certificates_code_uq').on(t.code)]);
 
 /** Курсоры импорта из приложения AZ Group: последний импортированный id по каждой таблице приложения. */
+/** Служебные значения синхронизации с Instagram (обновляемый токен доступа и время его обновления). */
+export const instagramState = pgTable('instagram_state', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const appSync = pgTable('app_sync', {
   key: text('key').primaryKey(),
   lastId: integer('last_id').notNull().default(0),
