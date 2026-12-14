@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Настройка Node-сайта на сервере, где УЖЕ работают другие проекты (Django на :8000, eurika на :3100).
+# Настройка Node-сайта на сервере, где УЖЕ работают другие проекты владельца.
 # Ничего чужого не трогает: свои пользователь azsite, база azgroup_site, порт 3200, сайт nginx azgroup-site.
 # Firewall и сайт nginx default не меняются. Идемпотентен. Запуск от root: bash setup-server.sh
 set -euo pipefail
