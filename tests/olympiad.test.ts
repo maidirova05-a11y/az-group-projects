@@ -90,7 +90,7 @@ describe('POST /api/olympiad/registrations', () => {
     const dupKeys = await expectJson(await post(valid({ answers: [{ key: 'a', label: 'A', value: '1' }, { key: 'a', label: 'A', value: '2' }] })), 422);
     expect(dupKeys.error.fields['answers.1.key']).toBeTruthy();
     // Робототехника Atlantia — только с сертификатами команды (см. отдельный блок ниже).
-    expect((await expectJson(await post(valid({ site: 'atlantia', track: 'robotics', stage: 'international', crossBorder: true })), 422)).error.code).toBe('certificates_required');
+    expect((await expectJson(await post(valid({ site: 'atlantia', track: 'robotics', stage: 'republic', crossBorder: true })), 422)).error.code).toBe('certificates_required');
     await expectJson(await post(valid({ site: 'fibonacci', track: 'math' })), 201);
     await expectJson(await post(valid({ site: 'itecx', track: 'math' })), 422);
     const noPd = await expectJson(await post(valid({ site: 'itecx', track: 'college', pdConsent: undefined }), freshIp(), 'https://itecx.kz'), 422);
@@ -338,18 +338,21 @@ describe('team certificates (Atlantia robotics)', () => {
     }
   });
 
-  it('consent: no registration without personal data consent, international needs cross-border consent', async () => {
+  it('consent: no registration without personal data consent; cross-border consent is stored', async () => {
     const none = await expectJson(await post(valid({ pdConsent: undefined })), 422);
     expect(none.error.fields).toHaveProperty('pdConsent');
 
-    const intl = { stage: 'international', offer: 'atlantia-international-2027', pdConsent: true };
-    expect((await expectJson(await post(valid({ ...intl, pdConsent: false })), 422)).error.fields).toHaveProperty('pdConsent');
-    expect((await expectJson(await post(valid(intl)), 422)).error.fields).toHaveProperty('crossBorder');
-    const ok = await expectJson(await post(valid({ ...intl, crossBorder: true })), 201);
+    const ok = await expectJson(await post(valid({ crossBorder: true })), 201);
     const owner = await asOwner();
     const card = await expectJson(await owner.get(`/admin/olympiad/registrations/${ok.id}`), 200);
     expect(card.consent).toMatchObject({ version: PD_CONSENT_VERSION, crossBorder: true });
     expect(new Date(card.consent.at).getTime()).toBeGreaterThan(Date.now() - 60_000);
+  });
+
+  it('international stage is closed: only the republic stage accepts new questionnaires', async () => {
+    const intl = { stage: 'international', offer: 'atlantia-international-2027', pdConsent: true, crossBorder: true };
+    const res = await expectJson(await post(valid(intl)), 422);
+    expect(res.error.fields).toHaveProperty('stage');
   });
 
   it('other flows ignore certificates', async () => {

@@ -4,7 +4,6 @@ import { app } from '../server/app';
 import { asEditor, asOwner, Client, db, expectJson, freshIp, schema, uniq } from './helpers';
 import { invalidatePublicCache } from '../server/lib/cache';
 import { stageForPlace } from '../server/routes/registrations';
-import { PD_CONSENT_VERSION } from '../shared/schemas';
 
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Almaty', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
@@ -144,24 +143,15 @@ describe('Atlantia/Fibonacci registrations go to the olympiad section', () => {
     expect(list.items[0].receipts).toHaveLength(1);
   });
 
-  it('date abroad → international stage, no Kaspi link; robotics programmes map to the robotics track', async () => {
+  it('olympiad date abroad (international stage) is not open for registration', async () => {
     const [atl] = await db().select().from(schema.programs).where(eq(schema.programs.slug, 'atlantia-stem'));
     const events = await db().select().from(schema.events).where(eq(schema.events.programId, atl.id));
     const abroad = events.find(e => stageForPlace(e.place) === 'international' && (e.endDate ?? e.startDate ?? '9999') >= today());
     if (!abroad) throw new Error('В сиде нет будущей даты Atlantia STEM за рубежом');
-    // За рубежом без согласия на трансграничную передачу — 422 crossBorder.
-    const noCb = await expectJson(await new Client().post('/registrations', valid(atl.id, abroad.id), { csrf: false }), 422);
-    expect(Object.keys(noCb.error.fields)).toEqual(['crossBorder']);
     const body = { ...valid(atl.id, abroad.id), crossBorder: true };
-    const res = await expectJson(await new Client().post('/registrations', body, { csrf: false }), 201);
-    expect(res.paymentUrl).toBeNull();
-    const [row] = await olyByName(body.participantName);
-    expect(row).toMatchObject({ site: 'atlantia', track: 'robotics', stage: 'international', consentVersion: PD_CONSENT_VERSION, crossBorderConsent: true });
-    expect(row.consentAt).toBeInstanceOf(Date);
-
-    const dup = await expectJson(await new Client().post('/registrations', body, { csrf: false }), 201);
-    expect(dup.id).toBe(res.id);
-    expect(await olyByName(body.participantName)).toHaveLength(1);
+    const res = await expectJson(await new Client().post('/registrations', body, { csrf: false }), 422);
+    expect(Object.keys(res.error.fields)).toEqual(['eventId']);
+    expect(await olyByName(body.participantName)).toHaveLength(0);
   });
 
   it('stageForPlace: Kazakhstan, online and empty place → republic, abroad → international', () => {

@@ -294,6 +294,18 @@ export const OLYMPIAD_SITES = ['atlantia', 'fibonacci', 'itecx'] as const;
 /** itecx — конгресс ITECX (itecx.kz): college — школьники, academic — студенты колледжей и вузов, педагоги, преподаватели. */
 export const OLYMPIAD_TRACKS = { atlantia: ['subjects', 'robotics'], fibonacci: ['math', 'robotics'], itecx: ['college', 'academic'] } as const satisfies Record<(typeof OLYMPIAD_SITES)[number], readonly string[]>;
 export const OLYMPIAD_STAGES = ['republic', 'international'] as const;
+/**
+ * Этапы, на которые сейчас принимаются регистрации (решение владельца, 14.12.2026: только республиканский).
+ * Международный этап остаётся в календаре и в старых анкетах, но новые анкеты на него не принимаются ни с сайтов
+ * олимпиад, ни с azgroup.kz/register. Вернуть — добавить 'international' сюда и этап в reg-config.js сайтов олимпиад.
+ */
+export const OPEN_OLYMPIAD_STAGES: readonly OlympiadStage[] = ['republic'];
+export const STAGE_CLOSED_MSG = 'Регистрация открыта только на республиканский этап';
+/** Программы календаря, которые являются олимпиадами Atlantia/Fibonacci: их даты за рубежом — международный этап. */
+export const OLYMPIAD_PROGRAM_SLUGS: readonly string[] = ['atlantia-science', 'atlantia-stem', 'fibonacci-math', 'fibonacci-robot'];
+/** Можно ли зарегистрироваться на дату программы с azgroup.kz/register: дата олимпиады за рубежом — международный этап. */
+export const isRegistrableEvent = (programSlug: string, place: string) =>
+  !OLYMPIAD_PROGRAM_SLUGS.includes(programSlug) || OPEN_OLYMPIAD_STAGES.includes(isAbroadPlace(place) ? 'international' : 'republic');
 /** Значение offer у анкет, пришедших с формы azgroup.kz/register: оферту сайта олимпиады участник не видел. */
 export const AZGROUP_REGISTER_OFFER = 'azgroup.kz/register';
 /** new — анкета заполнена, receipt — чек загружен и ждёт проверки, confirmed — оплата подтверждена, rejected — чек отклонён. */
