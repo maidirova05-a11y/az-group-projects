@@ -7,7 +7,7 @@
  */
 import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { CircleCheck, CreditCard, Loader2, MessageCircle, Send, UserPlus } from 'lucide-react';
-import { CATEGORY_PROGRAMS, GRADE_CATEGORIES, GRADES, isAbroadPlace, isGradeCategory, type ApiError, type EventDTO, type ProgramDTO, type RegistrationCreated } from '@shared/schemas';
+import { CATEGORY_PROGRAMS, GRADE_CATEGORIES, GRADES, isAbroadPlace, isGradeCategory, isRegistrableEvent, type ApiError, type EventDTO, type ProgramDTO, type RegistrationCreated } from '@shared/schemas';
 import { PageTitle, Panel } from '../components/ui';
 import { useContent, useContentStatus } from '../content/useContent';
 import { eventStatus, toISODate } from '../content/calendar';
@@ -26,8 +26,11 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const EMPTY: Values = { programId: '', eventId: '', participantName: '', grade: '', school: '', city: '', subjects: '', contactName: '', phone: '', email: '', comment: '' };
 type Status = { kind: 'idle' } | { kind: 'sending' } | { kind: 'done'; res: RegistrationCreated; program: string; event: string } | { kind: 'error'; message: string };
 
-/** Даты, на которые ещё можно зарегистрироваться: будущие и текущие, а также «в течение сезона». */
-const openEvents = (p: ProgramDTO, today: string) => p.events.filter(e => eventStatus(e, today) !== 'past');
+/**
+ * Даты, на которые ещё можно зарегистрироваться: будущие и текущие, а также «в течение сезона».
+ * У олимпиад — только республиканский этап: даты за рубежом (международный этап) остаются в календаре, но не здесь.
+ */
+const openEvents = (p: ProgramDTO, today: string) => p.events.filter(e => eventStatus(e, today) !== 'past' && isRegistrableEvent(p.slug, e.place));
 
 export default function Register({ query }: { query: URLSearchParams }) {
   const { programs, settings: { contacts } } = useContent();

@@ -10,7 +10,8 @@
  *
  * Регистрации на олимпиады Atlantia и Fibonacci (программы из OLYMPIAD_PROGRAMS) сохраняются не здесь, а в разделе
  * «Олимпиады: анкеты и чеки» (olympiad_registrations) — вместе с анкетами с сайтов олимпиад. Этап определяется
- * по месту мероприятия: Казахстан — республиканский, другие страны — международный. Чек к такой регистрации
+ * по месту мероприятия: Казахстан — республиканский, другие страны — международный. Сейчас регистрация открыта
+ * только на республиканский этап (OPEN_OLYMPIAD_STAGES): даты олимпиад за рубежом отклоняются. Чек к такой регистрации
  * загружается через /api/olympiad/registrations/:id/receipt (ответ содержит receiptUrl).
  */
 import { Hono } from 'hono';
@@ -19,7 +20,7 @@ import type { AppEnv } from '../types.js';
 import { db, schema } from '../db/client.js';
 import { ApiFail, assertJson, body, idParam } from '../lib/http.js';
 import { clientIp, hashIp } from '../lib/ratelimit.js';
-import { AZGROUP_REGISTER_OFFER, CATEGORY_PROGRAMS, gradeRu, isGradeCategory, isAbroadPlace, PD_CONSENT_VERSION, registrationInput, type OlympiadSite, type OlympiadStage, type OlympiadTrack, type RegistrationCreated } from '../../shared/schemas.js';
+import { AZGROUP_REGISTER_OFFER, CATEGORY_PROGRAMS, gradeRu, isGradeCategory, isAbroadPlace, isRegistrableEvent, PD_CONSENT_VERSION, STAGE_CLOSED_MSG, registrationInput, type OlympiadSite, type OlympiadStage, type OlympiadTrack, type RegistrationCreated } from '../../shared/schemas.js';
 import { hashToken, newToken, readReceiptUpload, storeReceipt, tokenMatches } from '../lib/receipts.js';
 import { saveOlympiadRegistration } from './olympiad.js';
 import { REG_WINDOW_MINUTES, saveRegistration } from '../lib/registration-store.js';
@@ -65,6 +66,7 @@ r.post('/', async c => {
     if (!event) throw new ApiFail(422, 'validation', 'Проверьте поля формы', { eventId: 'Дата не найдена' });
     const last = event.endDate ?? event.startDate;
     if (last && last < todayAlmaty()) throw new ApiFail(422, 'validation', 'Проверьте поля формы', { eventId: 'Регистрация на эту дату закрыта' });
+    if (!isRegistrableEvent(program.slug, event.place)) throw new ApiFail(422, 'validation', 'Проверьте поля формы', { eventId: STAGE_CLOSED_MSG });
   }
 
   const reg = {
