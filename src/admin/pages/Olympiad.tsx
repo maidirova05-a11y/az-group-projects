@@ -37,6 +37,7 @@ const isTab = (v: string | null): v is Tab => v === 'all' || (OLYMPIAD_STATUSES 
 const PROJECTS = [
   { value: 'atlantia:subjects', label: 'Atlantia — предметы' },
   { value: 'atlantia:robotics', label: 'Atlantia — робототехника' },
+  { value: 'atlantia:finalists', label: 'Atlantia — финалисты мирового финала' },
   { value: 'fibonacci:math', label: 'Fibonacci — математика' },
   { value: 'fibonacci:robotics', label: 'Fibonacci — робототехника' },
 ];
