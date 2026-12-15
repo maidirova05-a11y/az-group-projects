@@ -31,7 +31,7 @@ import {
 } from '../lib/team-certificates.js';
 import {
   CONSENT_LEGACY, PD_CONSENT_VERSION,
-  needsCertificates, olympiadInput, OPEN_OLYMPIAD_STAGES, STAGE_CLOSED_MSG, type OlympiadCreated, type OlympiadPublicStatus, type OlympiadSite, type OlympiadStage, type OlympiadStatus,
+  isOpenOlympiadFlow, needsCertificates, olympiadInput, STAGE_CLOSED_MSG, type OlympiadCreated, type OlympiadPublicStatus, type OlympiadSite, type OlympiadStage, type OlympiadStatus,
   type OlympiadTrack, type TeamCertificateDraft,
 } from '../../shared/schemas.js';
 import { cleanReferrer, cleanUtm, line, multiline, parseLeadLang } from './leads.js';
@@ -91,7 +91,7 @@ r.post('/registrations', async c => {
     return c.json({ ok: true, id: itecxId, token } satisfies OlympiadCreated, 201);
   }
   // Новые анкеты — только на открытые этапы (сейчас республиканский); старая страница с выбором этапа получит понятную ошибку.
-  if (!OPEN_OLYMPIAD_STAGES.includes(reg.stage)) throw new ApiFail(422, 'validation', STAGE_CLOSED_MSG, { stage: STAGE_CLOSED_MSG });
+  if (!isOpenOlympiadFlow(reg)) throw new ApiFail(422, 'validation', STAGE_CLOSED_MSG, { stage: STAGE_CLOSED_MSG });
   const certs = needsCertificates(reg) ? { draft: input.draft, ids: input.certificates } : undefined;
   const id = await saveOlympiadRegistration(date ? { ...reg, olympiadDate: line(date).slice(0, 200) } : reg, hashToken(token), hashIp(clientIp(c)), certs);
   if (id == null) throw new ApiFail(429, 'rate_limited', 'Слишком много регистраций, попробуйте позже', undefined, WINDOW_MINUTES * 60);

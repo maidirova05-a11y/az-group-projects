@@ -355,6 +355,13 @@ describe('team certificates (Atlantia robotics)', () => {
     expect(res.error.fields).toHaveProperty('stage');
   });
 
+  it('atlantia finalists track is the only one open for the international stage', async () => {
+    const fin = { track: 'finalists', stage: 'international', offer: 'atlantia-finalists-2027', pdConsent: true, crossBorder: true };
+    await expectJson(await post(valid(fin)), 201);
+    const noCb = await expectJson(await post(valid({ ...fin, crossBorder: false })), 422);
+    expect(noCb.error.fields).toHaveProperty('crossBorder');
+  });
+
   it('other flows ignore certificates', async () => {
     const reg = await expectJson(await post(valid()), 201);
     const owner = await asOwner();
