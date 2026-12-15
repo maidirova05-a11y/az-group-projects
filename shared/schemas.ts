@@ -292,7 +292,7 @@ export interface ReceiptDTO { id: number; fileName: string; mime: (typeof RECEIP
  */
 export const OLYMPIAD_SITES = ['atlantia', 'fibonacci', 'itecx'] as const;
 /** itecx — конгресс ITECX (itecx.kz): college — школьники, academic — студенты колледжей и вузов, педагоги, преподаватели. */
-export const OLYMPIAD_TRACKS = { atlantia: ['subjects', 'robotics'], fibonacci: ['math', 'robotics'], itecx: ['college', 'academic'] } as const satisfies Record<(typeof OLYMPIAD_SITES)[number], readonly string[]>;
+export const OLYMPIAD_TRACKS = { atlantia: ['subjects', 'robotics', 'finalists'], fibonacci: ['math', 'robotics'], itecx: ['college', 'academic'] } as const satisfies Record<(typeof OLYMPIAD_SITES)[number], readonly string[]>;
 export const OLYMPIAD_STAGES = ['republic', 'international'] as const;
 /**
  * Этапы, на которые сейчас принимаются регистрации (решение владельца, 14.12.2026: только республиканский).
@@ -300,6 +300,10 @@ export const OLYMPIAD_STAGES = ['republic', 'international'] as const;
  * олимпиад, ни с azgroup.kz/register. Вернуть — добавить 'international' сюда и этап в reg-config.js сайтов олимпиад.
  */
 export const OPEN_OLYMPIAD_STAGES: readonly OlympiadStage[] = ['republic'];
+/** Направления, которым открыт международный этап (анкета финалиста мирового финала Atlantia, решение владельца от 15.12.2026). */
+export const OPEN_INTERNATIONAL_FLOWS = ['atlantia:finalists'] as const;
+export const isOpenOlympiadFlow = (x: { site: string; track: string; stage: OlympiadStage }) =>
+  OPEN_OLYMPIAD_STAGES.includes(x.stage) || (x.stage === 'international' && (OPEN_INTERNATIONAL_FLOWS as readonly string[]).includes(`${x.site}:${x.track}`));
 export const STAGE_CLOSED_MSG = 'Регистрация открыта только на республиканский этап';
 /** Программы календаря, которые являются олимпиадами Atlantia/Fibonacci: их даты за рубежом — международный этап. */
 export const OLYMPIAD_PROGRAM_SLUGS: readonly string[] = ['atlantia-science', 'atlantia-stem', 'fibonacci-math', 'fibonacci-robot'];
@@ -318,7 +322,7 @@ export type OlympiadTrack = (typeof OLYMPIAD_TRACKS)[OlympiadSite][number];
 export type OlympiadStage = (typeof OLYMPIAD_STAGES)[number];
 export type OlympiadStatus = (typeof OLYMPIAD_STATUSES)[number];
 export const OLYMPIAD_SITE_LABELS: Record<OlympiadSite, string> = { atlantia: 'Atlantia', fibonacci: 'Fibonacci', itecx: 'ITECX' };
-export const OLYMPIAD_TRACK_LABELS: Record<OlympiadTrack, string> = { subjects: 'предметы', robotics: 'робототехника', math: 'математика', college: 'college (школьники)', academic: 'academic (студенты и педагоги)' };
+export const OLYMPIAD_TRACK_LABELS: Record<OlympiadTrack, string> = { subjects: 'предметы', robotics: 'робототехника', finalists: 'финалисты мирового финала', math: 'математика', college: 'college (школьники)', academic: 'academic (студенты и педагоги)' };
 export const OLYMPIAD_STAGE_LABELS: Record<OlympiadStage, string> = { republic: 'Республиканский этап', international: 'Международный этап' };
 
 /** Ответ анкеты: ключ поля, его подпись (как видел участник) и значение. Набор полей задаёт сайт олимпиады. */
