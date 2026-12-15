@@ -340,7 +340,7 @@ export const olympiadInput = z.object({
   participantName: required(160, 'ФИО участника'),
   phone: z.string().trim().regex(PHONE_RE, 'Проверьте номер телефона'),
   email: z.string().trim().max(200).refine(s => s === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s), 'Некорректный e-mail').optional(),
-  answers: z.array(olympiadAnswer).max(40, 'Слишком много полей').default([]),
+  answers: z.array(olympiadAnswer).max(100, 'Слишком много полей').default([]),
   /** Какую оферту принял участник (например, atlantia-republic-2026); текст — на сайте олимпиады. */
   offer: required(100, 'Оферта'),
   /** Принятие оферты (в старой форме — одна галочка «оферта + согласие на обработку данных»). */
