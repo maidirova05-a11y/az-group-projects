@@ -9,7 +9,7 @@ import type { AppEnv } from '../types.js';
 import { db, schema } from '../db/client.js';
 import { ApiFail, assertJson, body } from '../lib/http.js';
 import { log } from '../lib/logger.js';
-import { sendToBitrix } from '../lib/bitrix.js';
+import { bitrixEnabled, deliverLead, FIRST_ATTEMPT_LEASE_MIN, sendToBitrix } from '../lib/bitrix.js';
 import { clientIp, hashIp } from '../lib/ratelimit.js';
 import { leadInput, leadSourceByOrigin, PD_CONSENT_VERSION, type LeadUtm } from '../../shared/schemas.js';
 import { LANGS, type Lang } from '../../shared/i18n.js';
@@ -103,6 +103,11 @@ r.post('/', async c => {
   // Проверка лимита и вставка — атомарно: advisory-lock на хэш IP до конца транзакции,
   // иначе параллельные запросы с одного IP проскочили бы мимо счётчика.
   let stored = false;
+  let storedId: number | null = null;
+  // Копия в CRM отслеживается в заявке: не ушла сразу — повторит фоновая задача (server/lib/bitrix.ts).
+  const crm = bitrixEnabled()
+    ? { bitrixStatus: 'pending', bitrixNextAt: sql`now() + make_interval(mins => ${FIRST_ATTEMPT_LEASE_MIN})` }
+    : {};
   const limited = await db().transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${ipHash}))`);
     const [{ n }] = await tx.select({ n: count() }).from(schema.leads).where(and(
@@ -124,7 +129,10 @@ r.post('/', async c => {
     if (dup) return false;
     try {
       // Вложенная транзакция (savepoint): ошибка вставки не обрывает внешнюю транзакцию.
-      await tx.transaction(async sp => { await sp.insert(schema.leads).values({ ...lead, ipHash }); });
+      await tx.transaction(async sp => {
+        const [row] = await sp.insert(schema.leads).values({ ...lead, ipHash, ...crm }).returning({ id: schema.leads.id });
+        storedId = row.id;
+      });
     } catch (e) {
       // База ещё без колонок lang/referrer/utm (миграция 0004 не применена) — заявку всё равно сохраняем.
       if (!isUndefinedColumn(e)) throw e;
@@ -138,7 +146,7 @@ r.post('/', async c => {
   });
   if (limited) throw new ApiFail(429, 'rate_limited', 'Слишком много заявок, попробуйте позже', undefined, WINDOW_MINUTES * 60);
   // Копия в CRM — после сохранения и без ожидания: медленный или недоступный Bitrix24 не задерживает посетителя.
-  if (stored) void sendToBitrix(lead);
+  if (stored) void (storedId !== null && 'bitrixStatus' in crm ? deliverLead(storedId) : sendToBitrix(lead));
   return c.json({ ok: true }, 201);
 });
 
