@@ -172,3 +172,86 @@ describe('POST /api/leads с сайтов проектов', () => {
     expect(await sourceOf(name)).toBe('site');
   });
 });
+
+describe('Bitrix24: повторная отправка после сбоя', () => {
+  const methods: string[] = [];
+  let failOn: string | null = null;
+  const crm = () => {
+    vi.stubEnv('BITRIX_WEBHOOK_URL', 'https://crm.example/rest/1/code');
+    vi.stubGlobal('fetch', async (url: string) => {
+      const m = url.replace(/^.*\/(crm\.\w+\.add)\.json$/, '$1');
+      methods.push(m);
+      if (failOn === m || failOn === '*') return new Response(JSON.stringify({ error: 'QUERY_LIMIT_EXCEEDED' }), { status: 503 });
+      return new Response(JSON.stringify({ result: m === 'crm.contact.add' ? 41 : 99 }), { status: 200 });
+    });
+  };
+  const done = () => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); failOn = null; methods.length = 0; };
+  const rowOf = async (name: string) => (await findByName(name))[0];
+  /** «Перематывает» время: повтор этой заявки должен был наступить. */
+  const makeDue = (id: number) => db().update(schema.leads).set({ bitrixNextAt: sql`now() - interval '1 second'` }).where(eq(schema.leads.id, id));
+
+  it('сбой на сделке: заявка ждёт повтора, повтор создаёт только сделку с тем же контактом', async () => {
+    const { retryDueLeads } = await import('../server/lib/bitrix');
+    crm();
+    try {
+      failOn = 'crm.deal.add';
+      const name = uniq('Retry');
+      expect((await new Client().post('/leads', valid(name), { csrf: false })).status).toBe(201);
+      await vi.waitFor(async () => expect((await rowOf(name)).bitrixAttempts).toBe(1));
+      let row = await rowOf(name);
+      expect(row).toMatchObject({ bitrixStatus: 'pending', bitrixContactId: '41' });
+      expect(row.bitrixError).toContain('crm.deal.add: HTTP 503');
+      expect(row.bitrixError).not.toContain('crm.example');
+      expect(row.bitrixNextAt!.getTime()).toBeGreaterThan(Date.now());
+
+      // время повтора ещё не пришло — фоновая задача заявку не трогает
+      methods.length = 0;
+      await retryDueLeads();
+      expect(methods).toEqual([]);
+
+      failOn = null;
+      await makeDue(row.id);
+      expect(await retryDueLeads()).toBeGreaterThanOrEqual(1);
+      expect(methods).toEqual(['crm.deal.add']);
+      row = await rowOf(name);
+      expect(row).toMatchObject({ bitrixStatus: 'sent', bitrixAttempts: 2, bitrixError: null, bitrixNextAt: null, bitrixContactId: '41' });
+
+      // отправленная заявка больше не повторяется
+      methods.length = 0;
+      await makeDue(row.id);
+      await retryDueLeads();
+      expect(methods).toEqual([]);
+    } finally { done(); }
+  });
+
+  it('после всех попыток — failed, без бесконечных повторов', async () => {
+    const { retryDueLeads, MAX_ATTEMPTS } = await import('../server/lib/bitrix');
+    crm();
+    try {
+      failOn = '*';
+      const name = uniq('Retry');
+      expect((await new Client().post('/leads', valid(name), { csrf: false })).status).toBe(201);
+      await vi.waitFor(async () => expect((await rowOf(name)).bitrixAttempts).toBe(1));
+      const { id } = await rowOf(name);
+      for (let i = 2; i <= MAX_ATTEMPTS; i++) { await makeDue(id); await retryDueLeads(50); }
+      const row = await rowOf(name);
+      expect(row).toMatchObject({ bitrixStatus: 'failed', bitrixAttempts: MAX_ATTEMPTS, bitrixNextAt: null, bitrixContactId: null });
+      methods.length = 0;
+      await db().update(schema.leads).set({ bitrixNextAt: sql`now() - interval '1 second'` }).where(eq(schema.leads.id, id));
+      await retryDueLeads(50);
+      expect(methods).toEqual([]);
+    } finally { done(); }
+  });
+
+  it('без BITRIX_WEBHOOK_URL заявка не ставится в очередь; старые заявки (bitrix_status = null) не отправляются', async () => {
+    const { retryDueLeads } = await import('../server/lib/bitrix');
+    const name = uniq('NoCrm');
+    expect((await new Client().post('/leads', valid(name), { csrf: false })).status).toBe(201);
+    expect(await rowOf(name)).toMatchObject({ bitrixStatus: null, bitrixAttempts: 0 });
+    crm();
+    try {
+      await retryDueLeads(50);
+      expect(methods).toEqual([]);
+    } finally { done(); }
+  });
+});

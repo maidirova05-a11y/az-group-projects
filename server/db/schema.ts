@@ -172,9 +172,21 @@ export const leads = pgTable('leads', {
   source: text('source').notNull().default('site'),
   /** Для заявок из приложения: «<вид>:<id в приложении>» — защита от повторного импорта. */
   externalId: text('external_id'),
+  /**
+   * Копия в Bitrix24 (server/lib/bitrix.ts): null — не отслеживается (заявки до 17.12.2026, из приложения, CRM выключена),
+   * pending — ждёт отправки или повтора в bitrixNextAt, sent — ушла, failed — все попытки исчерпаны.
+   */
+  bitrixStatus: text('bitrix_status'),
+  bitrixAttempts: integer('bitrix_attempts').notNull().default(0),
+  bitrixNextAt: timestamp('bitrix_next_at', { withTimezone: true }),
+  /** Контакт, уже созданный в Bitrix24: повтор после сбоя на сделке не создаёт второй контакт. */
+  bitrixContactId: text('bitrix_contact_id'),
+  /** Последняя ошибка CRM (метод и код ответа, без адреса вебхука). */
+  bitrixError: text('bitrix_error'),
   ...timestamps,
 }, t => [
   uniqueIndex('leads_external_uq').on(t.externalId),
+  index('leads_bitrix_due_idx').on(t.bitrixNextAt).where(sql`${t.bitrixStatus} = 'pending'`),
   index('leads_status_idx').on(t.status),
   index('leads_created_idx').on(t.createdAt),
   // Поиск дублей (тот же телефон за последние минуты) и фильтр по IP для лимита частоты.

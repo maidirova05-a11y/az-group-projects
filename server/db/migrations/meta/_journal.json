@@ -176,6 +176,13 @@
       "when": 1797075046069,
       "tag": "0024_instagram_news",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797457101840,
+      "tag": "0025_bitrix_retry",
+      "breakpoints": true
     }
   ]
 }

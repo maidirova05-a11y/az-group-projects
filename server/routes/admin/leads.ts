@@ -22,7 +22,7 @@ const cols = {
   consentVersion: leads.consentVersion, consentAt: leads.consentAt,
   createdAt: leads.createdAt, updatedAt: leads.updatedAt,
 };
-type Row = Omit<typeof leads.$inferSelect, 'ipHash' | 'externalId'>;
+type Row = Omit<typeof leads.$inferSelect, 'ipHash' | 'externalId' | 'bitrixStatus' | 'bitrixAttempts' | 'bitrixNextAt' | 'bitrixContactId' | 'bitrixError'>;
 
 const toDTO = (l: Row): LeadDTO => ({
   ...l, source: isLeadSource(l.source) ? l.source : 'site', lang: (LANGS as readonly string[]).includes(l.lang ?? '') ? (l.lang as Lang) : null, utm: l.utm ?? null,
