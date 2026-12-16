@@ -134,7 +134,13 @@ const isoDate = (v: string | undefined, code: string) => {
 
 export function facetsOf(rows: ResultDTO[]): ResultsFacets {
   const uniq = (f: (r: ResultDTO) => string | undefined) => [...new Set(rows.map(f).filter((x): x is string => !!x))];
-  const scores = rows.map(r => r.score);
+  // Без Math.min(...scores): на ~120 000+ строк разворот массива в аргументы падает с RangeError (переполнение стека).
+  let scoreMin: number | null = null;
+  let scoreMax: number | null = null;
+  for (const r of rows) {
+    if (scoreMin === null || r.score < scoreMin) scoreMin = r.score;
+    if (scoreMax === null || r.score > scoreMax) scoreMax = r.score;
+  }
   const byGrade = (a: string, b: string) => (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0) || a.localeCompare(b, 'ru');
   return {
     years: uniq(r => r.date?.slice(0, 4)).sort().reverse(),
@@ -145,8 +151,8 @@ export function facetsOf(rows: ResultDTO[]): ResultsFacets {
     grades: uniq(r => r.grade).sort(byGrade),
     subjects: uniq(r => r.subject).sort(),
     langs: uniq(r => r.lang).sort(),
-    scoreMin: scores.length ? Math.min(...scores) : null,
-    scoreMax: scores.length ? Math.max(...scores) : null,
+    scoreMin,
+    scoreMax,
   };
 }
 
