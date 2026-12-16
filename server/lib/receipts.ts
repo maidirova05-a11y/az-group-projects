@@ -8,7 +8,7 @@
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Context } from 'hono';
-import { and, count, desc, eq, inArray } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db, schema } from '../db/client.js';
 import { ApiFail } from './http.js';
 import { RECEIPT_MAX_BYTES, RECEIPT_MAX_FILES, type ReceiptDTO } from '../../shared/schemas.js';
@@ -69,11 +69,15 @@ export async function readReceiptUpload(c: Context): Promise<UploadedReceipt> {
 
 /** Сохраняет файл, если у владельца ещё нет RECEIPT_MAX_FILES чеков. Возвращает число чеков после загрузки. */
 export async function storeReceipt(owner: ReceiptOwner, ownerId: number, file: UploadedReceipt): Promise<number> {
-  const [{ n }] = await db().select({ n: count() }).from(schema.receipts)
-    .where(and(eq(schema.receipts.ownerKind, owner), eq(schema.receipts.ownerId, ownerId)));
-  if (n >= RECEIPT_MAX_FILES) throw new ApiFail(429, 'too_many_files', 'Загружено слишком много файлов — напишите менеджеру в WhatsApp', undefined, 3600);
-  await db().insert(schema.receipts).values({ ownerKind: owner, ownerId, fileName: file.fileName, mime: file.mime, size: file.data.length, data: file.data });
-  return n + 1;
+  // Подсчёт и вставка — под замком на владельца: параллельные загрузки (двойная отправка формы) не обойдут лимит.
+  return db().transaction(async tx => {
+    await tx.execute(sql`select pg_advisory_xact_lock(8, hashtext(${`${owner}:${ownerId}`}))`);
+    const [{ n }] = await tx.select({ n: count() }).from(schema.receipts)
+      .where(and(eq(schema.receipts.ownerKind, owner), eq(schema.receipts.ownerId, ownerId)));
+    if (n >= RECEIPT_MAX_FILES) throw new ApiFail(429, 'too_many_files', 'Загружено слишком много файлов — напишите менеджеру в WhatsApp', undefined, 3600);
+    await tx.insert(schema.receipts).values({ ownerKind: owner, ownerId, fileName: file.fileName, mime: file.mime, size: file.data.length, data: file.data });
+    return n + 1;
+  });
 }
 
 const listCols = {

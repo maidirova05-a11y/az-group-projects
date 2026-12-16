@@ -173,6 +173,16 @@ describe('receipt upload and admin check', () => {
     for (let i = 0; i < 5; i++) expect((await upload(id, token, PNG)).status).toBe(200);
     expect((await upload(id, token, PNG)).status).toBe(429);
   });
+
+  it('parallel uploads never store more than 5 files', async () => {
+    const { id, token } = await expectJson(await post(valid()), 201);
+    const codes = (await Promise.all(Array.from({ length: 8 }, () => upload(id, token, PNG)))).map(r => r.status);
+    const stored = await db().select({ id: schema.receipts.id }).from(schema.receipts)
+      .where(and(eq(schema.receipts.ownerKind, 'olympiad'), eq(schema.receipts.ownerId, id)));
+    expect(stored).toHaveLength(5);
+    expect(codes.filter(c => c === 200)).toHaveLength(5);
+    expect(codes.filter(c => c === 429)).toHaveLength(3);
+  });
 });
 
 describe('receipt for site registrations (/register)', () => {
