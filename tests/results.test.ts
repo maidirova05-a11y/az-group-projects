@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { asOwner, Client, createAdmin, expectJson, login } from './helpers';
-import { _testing } from '../server/lib/olympiad-results';
+import { _testing, facetsOf, normalize } from '../server/lib/olympiad-results';
 
 const TOKEN = 'results-export-token-results-export-1';
 const calls: string[] = [];
@@ -118,5 +118,17 @@ describe('admin results', () => {
     expect((await owner.get('/admin/results/atlantia')).status).toBe(502);
     down = false;
     await expectJson(await owner.get('/admin/results/atlantia'), 200);
+  });
+});
+
+describe('results facets', () => {
+  it('large export (150 000 rows) does not overflow the stack when computing score range', () => {
+    const rows = normalize('atlantia', Array.from({ length: 150_000 }, (_, i) => ({
+      code: `R${i}`, name: `Участник ${i}`, score: i % 101, grade: '5', school: 'Школа', city: 'Астана', stage: '17.10.2026, Астана', lang: 'ru',
+    })), {});
+    expect(rows).toHaveLength(150_000);
+    const f = facetsOf(rows);
+    expect(f.scoreMin).toBe(0);
+    expect(f.scoreMax).toBe(100);
   });
 });
