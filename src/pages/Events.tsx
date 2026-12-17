@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, Download, Globe2, GraduationCap, Info, Wallet } from 'lucide-react';
+import { ArrowUpRight, Eye, Globe2, GraduationCap, Info, Wallet } from 'lucide-react';
 import { useContent } from '../content/useContent';
 import { eventStatus, nearestEvent, toISODate, type CalendarCategory } from '../content/calendar';
 import { anchorProps, registerHref } from '../content/links';
@@ -90,8 +90,8 @@ export default function Events({ query }: { query: URLSearchParams }) {
     <div className="ev-page">
       <PageTitle title={t.nav.events.label} lead={T.pageLead}>
         <div className="title-actions">
-          <a className="btn btn-ghost" href={safeHref(links.posterPdf)} target="_blank" rel="noreferrer"><Download size={17} aria-hidden="true" />{T.posterPdf}</a>
-          {links.regulationPdf && <a className="btn btn-ghost" href={safeHref(links.regulationPdf)} target="_blank" rel="noreferrer"><Download size={17} aria-hidden="true" />{T.regulationPdf}</a>}
+          <a className="btn btn-ghost" href={safeHref(links.posterPdf)} target="_blank" rel="noreferrer"><Eye size={17} aria-hidden="true" />{T.posterPdf}</a>
+          {links.regulationPdf && <a className="btn btn-ghost" href={safeHref(links.regulationPdf)} target="_blank" rel="noreferrer"><Eye size={17} aria-hidden="true" />{T.regulationPdf}</a>}
           <a className="btn btn-primary" {...anchorProps(links.registration)}>{T.registration}<ArrowUpRight size={17} aria-hidden="true" /></a>
         </div>
       </PageTitle>

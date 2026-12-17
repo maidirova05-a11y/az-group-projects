@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  Atom, Award, BadgeCheck, Bot, BookOpen, CalendarDays, Download, FileText, Globe2, GraduationCap, Handshake, Lightbulb,
+  Atom, Award, BadgeCheck, Bot, BookOpen, CalendarDays, Eye, FileText, Globe2, GraduationCap, Handshake, Lightbulb,
   MapPin, Medal, Palette, Plane, Presentation, School, Send, Trophy, Users, Wallet, type LucideIcon,
 } from 'lucide-react';
 import Search from '../components/Search';
@@ -87,7 +87,7 @@ export default function Home() {
           <Tile to="/events" Icon={CalendarDays} label={t.tiles.calendar} />
           <Tile href={links.fibonacciResults} Icon={Award} label={t.tiles.results} />
           {links.atlantiaResults && <Tile href={links.atlantiaResults} Icon={Medal} label={t.tiles.atlantiaResults} />}
-          <Tile href={links.posterPdf} Icon={Download} label={t.tiles.poster} />
+          <Tile href={links.posterPdf} Icon={Eye} label={t.tiles.poster} />
           <Tile to="/faq" Icon={Wallet} label={t.tiles.price} />
           <Tile to={`/events?programs=${FINALS_PROGRAMS.join(',')}`} Icon={Globe2} label={t.tiles.finals} />
           <Tile href={links.ifo} Icon={Handshake} label={t.tiles.ifo} />

@@ -161,7 +161,7 @@ export const ru = {
       calendar: 'Календарь сезона 2026–2027',
       results: 'Результаты олимпиады Fibonacci',
       atlantiaResults: 'Результаты олимпиады Atlantia',
-      poster: 'Афиша сезона в PDF',
+      poster: 'Смотреть афишу сезона (PDF)',
       price: 'Стоимость и условия участия',
       finals: 'Мировые финалы: Анталья, Рим, Барселона',
       ifo: 'Сайт Fibonacci International Olympiads',
@@ -197,8 +197,8 @@ export const ru = {
 
   events: {
     pageLead: 'Олимпиады, турниры, научные конгрессы и зарубежные программы сезона 2026–2027 в живом календаре. Каждая программа — своим цветом.',
-    posterPdf: 'Афиша в PDF',
-    regulationPdf: 'Положение (PDF)',
+    posterPdf: 'Смотреть афишу (PDF)',
+    regulationPdf: 'Смотреть положение (PDF)',
     registration: 'Регистрация',
     registrationFor: (name: string) => `Регистрация: ${name}`,
     factPrice: 'стоимость одного участия в олимпиаде Fibonacci',
