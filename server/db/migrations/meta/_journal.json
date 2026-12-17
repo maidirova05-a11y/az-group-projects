@@ -183,6 +183,13 @@
       "when": 1797457101840,
       "tag": "0025_bitrix_retry",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797543501840,
+      "tag": "0026_itecx_baku_dates",
+      "breakpoints": true
     }
   ]
 }

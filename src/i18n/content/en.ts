@@ -27,7 +27,7 @@ const t: ContentTranslationSource = {
     'atlantia-science#2': { label: '20 February 2027', place: 'Astana' },
     'atlantia-science#3': { label: '26–30 May 2027', place: 'Barcelona' },
 
-    'itecx#0': { label: 'January 2027', place: 'Baku' },
+    'itecx#0': { label: '6–7 February 2027', place: 'Baku' },
     'itecx#1': { label: '13 March 2027 · national selection', place: 'Astana' },
     'itecx#2': { label: '21–25 April 2027 · international stage', place: 'Antalya' },
     'itecx#3': { label: '24 September 2027 · national selection', place: 'Astana' },

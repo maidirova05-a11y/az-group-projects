@@ -27,7 +27,7 @@ const t: ContentTranslationSource = {
     'atlantia-science#2': { label: '2027 жылғы 20 ақпан', place: 'Астана' },
     'atlantia-science#3': { label: '2027 жылғы 26–30 мамыр', place: 'Барселона' },
 
-    'itecx#0': { label: '2027 жылғы қаңтар', place: 'Баку' },
+    'itecx#0': { label: '2027 жылғы 6–7 ақпан', place: 'Баку' },
     'itecx#1': { label: '2027 жылғы 13 наурыз · республикалық іріктеу', place: 'Астана' },
     'itecx#2': { label: '2027 жылғы 21–25 сәуір · халықаралық кезең', place: 'Анталья' },
     'itecx#3': { label: '2027 жылғы 24 қыркүйек · республикалық іріктеу', place: 'Астана' },
