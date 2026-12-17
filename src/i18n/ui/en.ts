@@ -151,7 +151,7 @@ export const en: Dict = {
       calendar: '2026–2027 season calendar',
       results: 'Fibonacci Olympiad results',
       atlantiaResults: 'Atlantia Olympiad results',
-      poster: 'Season poster (PDF)',
+      poster: 'View season poster (PDF)',
       price: 'Fees and terms of participation',
       finals: 'World finals: Antalya, Rome, Barcelona',
       ifo: 'Fibonacci International Olympiads website',
@@ -187,8 +187,8 @@ export const en: Dict = {
 
   events: {
     pageLead: 'Olympiads, tournaments, science congresses and programmes abroad for the 2026–2027 season in one live calendar. Each programme has its own colour.',
-    posterPdf: 'Poster (PDF)',
-    regulationPdf: 'Regulations (PDF)',
+    posterPdf: 'View poster (PDF)',
+    regulationPdf: 'View regulations (PDF)',
     registration: 'Register',
     registrationFor: (name: string) => `Register: ${name}`,
     factPrice: 'fee for one entry to the Fibonacci Olympiad',

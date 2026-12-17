@@ -151,7 +151,7 @@ export const kk: Dict = {
       calendar: '2026–2027 маусымының күнтізбесі',
       results: 'Fibonacci олимпиадасының нәтижелері',
       atlantiaResults: 'Atlantia олимпиадасының нәтижелері',
-      poster: 'Маусым афишасы PDF форматында',
+      poster: 'Маусым афишасын қарау (PDF)',
       price: 'Қатысу құны мен шарттары',
       finals: 'Әлемдік финалдар: Анталья, Рим, Барселона',
       ifo: 'Fibonacci International Olympiads сайты',
@@ -187,8 +187,8 @@ export const kk: Dict = {
 
   events: {
     pageLead: '2026–2027 маусымының олимпиадалары, турнирлері, ғылыми конгрестері және шетелдік бағдарламалары — интерактивті күнтізбеде. Әр бағдарламаның өз түсі бар.',
-    posterPdf: 'Афиша PDF',
-    regulationPdf: 'Ереже (PDF)',
+    posterPdf: 'Афишаны қарау (PDF)',
+    regulationPdf: 'Ережені қарау (PDF)',
     registration: 'Тіркелу',
     registrationFor: (name: string) => `Тіркелу: ${name}`,
     factPrice: 'Fibonacci олимпиадасына бір рет қатысу құны',
