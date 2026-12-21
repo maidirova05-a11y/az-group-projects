@@ -190,6 +190,13 @@
       "when": 1797543501840,
       "tag": "0026_itecx_baku_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797872664573,
+      "tag": "0027_atlantia_team_codes",
+      "breakpoints": true
     }
   ]
 }

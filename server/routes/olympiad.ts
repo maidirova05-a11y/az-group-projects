@@ -3,7 +3,7 @@
  * Анкеты ITECX принимаются здесь же (тот же формат и CORS), но сохраняются в раздел «Регистрации» — см. routes/itecx.ts.
  * Анкета и оферта — на сайте олимпиады (assets/register.js), сюда приходят ответы; запросы кросс-доменные (CORS).
  *
- *  POST /api/olympiad/registrations              (olympiadInput, JSON) → 201 { ok, id, token }
+ *  POST /api/olympiad/registrations              (olympiadInput, JSON) → 201 { ok, id, token, teamCode? }
  *  POST /api/olympiad/registrations/:id/status   { token }             → OlympiadPublicStatus
  *  POST /api/olympiad/registrations/:id/receipt  multipart: token, file → OlympiadPublicStatus (статус → receipt)
  *
@@ -12,6 +12,8 @@
  *  POST /api/olympiad/team-certificates/:id/delete { draft }             → { ok } (убрать или заменить файл до отправки)
  *  POST /api/olympiad/registrations/:id/team-certificates multipart: token, file → OlympiadPublicStatus (замена отклонённого)
  * Анкета из CERTIFICATE_FLOWS принимается только с draft и 1–5 номерами сертификатов этого черновика.
+ * Анкете из TEAM_CODE_FLOWS (робототехника Atlantia) сервер выдаёт ID команды — случайные 4 цифры (1000–9999), без повторов;
+ * он приходит в ответе на регистрацию и в статусе. Повторная отправка той же анкеты сохраняет прежний ID.
  *
  * token — секрет, который знает только браузер участника (в базе — sha256). Cookie не используются,
  * поэтому CSRF-проверка не нужна; CORS открыт только для сайтов олимпиад (и localhost для разработки).
@@ -31,7 +33,7 @@ import {
 } from '../lib/team-certificates.js';
 import {
   CONSENT_LEGACY, PD_CONSENT_VERSION,
-  isOpenOlympiadFlow, needsCertificates, olympiadInput, STAGE_CLOSED_MSG, type OlympiadCreated, type OlympiadPublicStatus, type OlympiadSite, type OlympiadStage, type OlympiadStatus,
+  isOpenOlympiadFlow, needsCertificates, needsTeamCode, olympiadInput, STAGE_CLOSED_MSG, type OlympiadCreated, type OlympiadPublicStatus, type OlympiadSite, type OlympiadStage, type OlympiadStatus,
   type OlympiadTrack, type TeamCertificateDraft,
 } from '../../shared/schemas.js';
 import { cleanReferrer, cleanUtm, line, multiline, parseLeadLang } from './leads.js';
@@ -93,9 +95,9 @@ r.post('/registrations', async c => {
   // Новые анкеты — только на открытые этапы (сейчас республиканский); старая страница с выбором этапа получит понятную ошибку.
   if (!isOpenOlympiadFlow(reg)) throw new ApiFail(422, 'validation', STAGE_CLOSED_MSG, { stage: STAGE_CLOSED_MSG });
   const certs = needsCertificates(reg) ? { draft: input.draft, ids: input.certificates } : undefined;
-  const id = await saveOlympiadRegistration(date ? { ...reg, olympiadDate: line(date).slice(0, 200) } : reg, hashToken(token), hashIp(clientIp(c)), certs);
-  if (id == null) throw new ApiFail(429, 'rate_limited', 'Слишком много регистраций, попробуйте позже', undefined, WINDOW_MINUTES * 60);
-  return c.json({ ok: true, id, token } satisfies OlympiadCreated, 201);
+  const saved = await saveOlympiadRegistration(date ? { ...reg, olympiadDate: line(date).slice(0, 200) } : reg, hashToken(token), hashIp(clientIp(c)), certs);
+  if (saved == null) throw new ApiFail(429, 'rate_limited', 'Слишком много регистраций, попробуйте позже', undefined, WINDOW_MINUTES * 60);
+  return c.json({ ok: true, id: saved.id, token, ...(saved.teamCode ? { teamCode: saved.teamCode } : {}) } satisfies OlympiadCreated, 201);
 });
 
 type NewOlympiadRegistration = Omit<typeof t.$inferInsert, 'tokenHash' | 'ipHash'>;
@@ -104,11 +106,11 @@ const answerValue = (answers: readonly { key: string; value: string }[] | undefi
 /**
  * Сохраняет анкету (с сайта олимпиады или с формы azgroup.kz/register) с лимитом по IP и защитой от дублей:
  * та же анкета (телефон, ФИО, олимпиада, направление, этап и поле event, если есть) за 10 минут не создаёт новую запись,
- * а получает новый токен. Возвращает номер анкеты или null, если превышен лимит.
+ * а получает новый токен. Возвращает номер анкеты (и ID команды, если он положен) или null, если превышен лимит.
  */
 export async function saveOlympiadRegistration(
   reg: NewOlympiadRegistration, tokenHash: string, ipHash: string, certs?: { draft?: string; ids?: number[] },
-): Promise<number | null> {
+): Promise<{ id: number; teamCode: string | null } | null> {
   const event = answerValue(reg.answers, 'event');
   return db().transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock(4, hashtext(${ipHash}))`);
@@ -116,7 +118,7 @@ export async function saveOlympiadRegistration(
       .where(and(eq(t.ipHash, ipHash), gt(t.createdAt, sql`now() - make_interval(mins => ${WINDOW_MINUTES})`)));
     if (n >= OLYMPIAD_LIMIT) return null;
     await tx.execute(sql`select pg_advisory_xact_lock(5, hashtext(${reg.phone}))`);
-    const [dup] = await tx.select({ id: t.id }).from(t).where(and(
+    const [dup] = await tx.select({ id: t.id, teamCode: t.teamCode }).from(t).where(and(
       eq(t.phone, reg.phone), eq(t.participantName, reg.participantName),
       eq(t.site, reg.site), eq(t.track, reg.track), eq(t.stage, reg.stage),
       gt(t.createdAt, sql`now() - make_interval(mins => ${DEDUPE_MINUTES})`),
@@ -130,12 +132,29 @@ export async function saveOlympiadRegistration(
         updatedAt: new Date(),
       }).where(eq(t.id, dup.id));
       if (certs) await attachCertificates(tx, dup.id, certs.draft, certs.ids);
-      return dup.id;
+      const teamCode = dup.teamCode ?? (needsTeamCode(reg) ? await assignTeamCode(tx, dup.id) : null);
+      return { id: dup.id, teamCode };
     }
     const [row] = await tx.insert(t).values({ ...reg, tokenHash, ipHash }).returning({ id: t.id });
     if (certs) await attachCertificates(tx, row.id, certs.draft, certs.ids);
-    return row.id;
+    return { id: row.id, teamCode: needsTeamCode(reg) ? await assignTeamCode(tx, row.id) : null };
   });
+}
+
+type Tx = Parameters<Parameters<ReturnType<typeof db>['transaction']>[0]>[0];
+
+/**
+ * Выдаёт анкете случайный свободный ID команды 1000–9999. Блокировка — чтобы две одновременные анкеты не взяли один номер
+ * (уникальный индекс olympiad_reg_team_code_idx всё равно не пропустит повтор).
+ */
+async function assignTeamCode(tx: Tx, id: number): Promise<string> {
+  await tx.execute(sql`select pg_advisory_xact_lock(6, 0)`);
+  const [row] = await tx.update(t).set({
+    teamCode: sql`(select c::text from generate_series(1000, 9999) c
+      where c::text not in (select ${t.teamCode} from ${t} where ${t.teamCode} is not null) order by random() limit 1)`,
+  }).where(eq(t.id, id)).returning({ teamCode: t.teamCode });
+  if (!row?.teamCode) throw new ApiFail(500, 'team_codes_exhausted', 'Не удалось выдать ID команды, свяжитесь с менеджером');
+  return row.teamCode;
 }
 
 type Row = typeof t.$inferSelect;
@@ -153,6 +172,7 @@ async function publicStatus(row: Row): Promise<OlympiadPublicStatus> {
     id: row.id, site: row.site as OlympiadSite, track: row.track as OlympiadTrack, stage: row.stage as OlympiadStage,
     status: row.status as OlympiadStatus, receipts: n, rejectReason: row.status === 'rejected' ? row.rejectReason : '',
   };
+  if (row.teamCode) out.teamCode = row.teamCode;
   if (needsCertificates(row)) out.certificates = ((await certificatesFor([row.id])).get(row.id) ?? []).map(toPublicCertificate);
   return out;
 }

@@ -154,6 +154,18 @@ describe('Atlantia/Fibonacci registrations go to the olympiad section', () => {
     expect(await olyByName(body.participantName)).toHaveLength(0);
   });
 
+  it('Atlantia robotics team from /register gets a 4-digit team ID', async () => {
+    const [atl] = await db().select().from(schema.programs).where(eq(schema.programs.slug, 'atlantia-stem'));
+    const events = await db().select().from(schema.events).where(eq(schema.events.programId, atl.id));
+    const home = events.find(e => stageForPlace(e.place) === 'republic' && (e.endDate ?? e.startDate ?? '9999') >= today());
+    if (!home) throw new Error('В сиде нет будущей даты Atlantia STEM в Казахстане');
+    const body = valid(atl.id, home.id);
+    const res = await expectJson(await new Client().post('/registrations', body, { csrf: false }), 201);
+    expect(res.teamCode).toMatch(/^[1-9]\d{3}$/);
+    const [row] = await olyByName(body.participantName);
+    expect(row.teamCode).toBe(res.teamCode);
+  });
+
   it('stageForPlace: Kazakhstan, online and empty place → republic, abroad → international', () => {
     for (const p of ['Астана', 'АЛМАТЫ', 'г. Шымкент', 'Онлайн', '', 'Казахстан']) expect(stageForPlace(p)).toBe('republic');
     for (const p of ['Рим', 'Анталья', 'Барселона', 'Европа, Азия, США и другие страны']) expect(stageForPlace(p)).toBe('international');

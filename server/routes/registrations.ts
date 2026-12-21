@@ -113,7 +113,7 @@ r.post('/', async c => {
   if (olympiad) {
     const answer = (key: string, label: string, value: string) => ({ key, label, value });
     const stage = stageForPlace(reg.place);
-    const id = await saveOlympiadRegistration({
+    const saved = await saveOlympiadRegistration({
       site: olympiad.site,
       track: olympiad.track,
       stage,
@@ -139,10 +139,12 @@ r.post('/', async c => {
       referrer: reg.referrer,
       utm: reg.utm,
     }, hashToken(receiptToken), ipHash);
-    if (id == null) throw new ApiFail(429, 'rate_limited', 'Слишком много регистраций, попробуйте позже', undefined, WINDOW_MINUTES * 60);
+    if (saved == null) throw new ApiFail(429, 'rate_limited', 'Слишком много регистраций, попробуйте позже', undefined, WINDOW_MINUTES * 60);
+    const { id, teamCode } = saved;
     return c.json({
       // Международный этап оплачивается партнёру в Европе, а не по ссылке Kaspi: реквизиты сообщит менеджер.
       ok: true, id, amount: reg.amount, paymentUrl: stage === 'international' ? null : paymentUrl, receiptToken, receiptUrl: `/api/olympiad/registrations/${id}/receipt`,
+      ...(teamCode ? { teamCode } : {}),
     } satisfies RegistrationCreated, 201);
   }
 
