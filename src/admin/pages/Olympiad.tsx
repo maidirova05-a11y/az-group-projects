@@ -117,7 +117,7 @@ function OlympiadDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: OlympiadR
       onClose={onClose}
       busy={busy === 'delete'}
       title={reg.participantName}
-      description={<>№{reg.id} · {projectLabel(reg)} · {OLYMPIAD_STAGE_LABELS[reg.stage]} · <Pill status={reg.status} /></>}
+      description={<>№{reg.id}{reg.teamCode && <> · ID команды <strong className="mono">{reg.teamCode}</strong></>} · {projectLabel(reg)} · {OLYMPIAD_STAGE_LABELS[reg.stage]} · <Pill status={reg.status} /></>}
       footer={(
         <>
           <Button variant="danger" icon={Trash2} onClick={() => void remove()} loading={busy === 'delete'} style={{ marginRight: 'auto' }}>Удалить</Button>
@@ -164,6 +164,7 @@ function OlympiadDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: OlympiadR
           <MetaItem label="Олимпиада" value={projectLabel(reg)} />
           <MetaItem label="Этап" value={OLYMPIAD_STAGE_LABELS[reg.stage]} />
           <MetaItem label="Дата олимпиады" value={reg.olympiadDate || <span className="muted">не указана</span>} />
+          {reg.teamCode && <MetaItem label="ID команды" value={<strong className="mono">{reg.teamCode}</strong>} />}
           <MetaItem label="Участник" value={reg.participantName} />
           <MetaItem label="Телефон" value={tel ? <a href={tel} className="mono">{reg.phone}</a> : reg.phone} />
           <MetaItem label="E-mail" value={reg.email ? <a href={`mailto:${reg.email}`}>{reg.email}</a> : '—'} />
@@ -249,7 +250,7 @@ export default function OlympiadPage() {
   const receiptsWaiting = stats.stats?.counts.olympiadReceipts;
 
   const columns: Column<OlympiadRegistrationDTO>[] = [
-    { key: 'participantName', header: 'Участник', primary: true, render: x => <span className="ops-name">{x.participantName}<small>{projectLabel(x)}</small></span> },
+    { key: 'participantName', header: 'Участник', primary: true, render: x => <span className="ops-name">{x.participantName}<small>{projectLabel(x)}{x.teamCode && <> · ID {x.teamCode}</>}</small></span> },
     { key: 'stage', header: 'Этап', render: x => <span className="ops-name">{OLYMPIAD_STAGE_LABELS[x.stage]}{x.olympiadDate && <small>{x.olympiadDate}</small>}</span> },
     { key: 'createdAt', header: 'Дата', render: x => <time className="ops-date" dateTime={x.createdAt} title={`${almatyExact(x.createdAt)} (Алматы)`}>{almatyRelative(x.createdAt)}<small>{almatyExact(x.createdAt)}</small></time> },
     { key: 'phone', header: 'Телефон', hideOnMobile: true, render: x => <a className="ops-tel mono" href={telHref(x.phone)} onClick={e => e.stopPropagation()}>{x.phone}</a> },
@@ -277,7 +278,7 @@ export default function OlympiadPage() {
       />
       <Panel>
         <Toolbar>
-          <SearchInput value={q} onChange={v => setQuery({ q: v, page: null })} placeholder="ФИО, телефон, e-mail, школа" label="Поиск по регистрациям" />
+          <SearchInput value={q} onChange={v => setQuery({ q: v, page: null })} placeholder="ФИО, телефон, e-mail, школа, ID команды" label="Поиск по регистрациям" />
           <Select value={project} placeholder="Все олимпиады" options={PROJECTS} onChange={e => setQuery({ project: e.target.value || null, page: null })} aria-label="Олимпиада" />
           <Select value={stage} placeholder="Все этапы" options={STAGES} onChange={e => setQuery({ stage: e.target.value || null, page: null })} aria-label="Этап" />
           <Segmented label="Статус" value={tab} onChange={v => setQuery({ status: v === DEFAULT_TAB ? null : v, page: null })} options={TABS} />

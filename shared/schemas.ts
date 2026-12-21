@@ -274,7 +274,11 @@ export interface RegistrationDTO {
  * receiptUrl — куда загружать чек: регистрации на олимпиады Atlantia/Fibonacci попадают в раздел «Олимпиады»
  * (/api/olympiad/registrations/:id/receipt), остальные — /api/registrations/:id/receipt.
  */
-export interface RegistrationCreated { ok: true; id: number; amount: number | null; paymentUrl: string | null; receiptToken?: string; receiptUrl?: string }
+export interface RegistrationCreated {
+  ok: true; id: number; amount: number | null; paymentUrl: string | null; receiptToken?: string; receiptUrl?: string;
+  /** ID команды из 4 цифр (робототехника Atlantia). */
+  teamCode?: string;
+}
 
 // ---------- Чеки об оплате ----------
 /** Максимальный размер файла чека (nginx пропускает запросы до 1 МБ; фото сайт заранее сжимает). */
@@ -374,12 +378,22 @@ export const olympiadInput = z.object({
 });
 export type OlympiadInput = z.infer<typeof olympiadInput>;
 /** Ответ POST /api/olympiad/registrations. token — секрет для загрузки чека и проверки статуса (хранится в браузере). */
-export interface OlympiadCreated { ok: true; id: number; token: string }
+export interface OlympiadCreated {
+  ok: true; id: number; token: string;
+  /** ID команды из 4 цифр (только робототехника Atlantia, см. TEAM_CODE_FLOWS). */
+  teamCode?: string;
+}
+
+/** Анкеты (сайт:направление), которым при регистрации выдаётся ID команды из 4 цифр — с сайта олимпиады и с azgroup.kz/register. */
+export const TEAM_CODE_FLOWS = ['atlantia:robotics'] as const;
+export const needsTeamCode = (x: { site: string; track: string }) => (TEAM_CODE_FLOWS as readonly string[]).includes(`${x.site}:${x.track}`);
 /** Ответ POST /api/olympiad/registrations/:id/status (и после загрузки чека). */
 export interface OlympiadPublicStatus {
   id: number; site: OlympiadSite; track: OlympiadTrack; stage: OlympiadStage; status: OlympiadStatus; receipts: number; rejectReason: string;
   /** Сертификаты команды (только у анкет, где они нужны): что решил администратор по каждому. */
   certificates?: TeamCertificatePublic[];
+  /** ID команды из 4 цифр (робототехника Atlantia). */
+  teamCode?: string;
 }
 
 // ---------- Сертификаты команд по робототехнике ----------
@@ -460,6 +474,8 @@ export interface OlympiadRegistrationDTO {
   offer: string; offerAcceptedAt: string; lang: Lang | null; referrer: string | null; utm: LeadUtm | null;
   consent: ConsentDTO | null;
   status: OlympiadStatus; rejectReason: string; note: string; olympiadDate: string;
+  /** ID команды из 4 цифр (робототехника Atlantia), null — у остальных анкет. */
+  teamCode: string | null;
   receiptAt: string | null; confirmedAt: string | null; receipts: ReceiptDTO[];
   /** Нужны ли сертификаты команды (робототехника Atlantia с сайта олимпиады) и какие загружены. */
   needsCertificates: boolean; certificates: TeamCertificateDTO[];

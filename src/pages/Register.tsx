@@ -164,6 +164,7 @@ export default function Register({ query }: { query: URLSearchParams }) {
             <CircleCheck size={44} aria-hidden="true" />
             <h2 tabIndex={-1} ref={el => el?.focus()}>{T.doneTitle}</h2>
             {res.id > 0 && <p className="reg-number">{T.doneNumber(res.id)}</p>}
+            {res.teamCode && <p className="reg-number">{T.doneTeamCode(res.teamCode)}</p>}
             <p><strong>{status.program}</strong>{status.event && <><br />{status.event}</>}</p>
             {res.amount != null && res.amount > 0 && <p>{T.price}: <strong>{price(res.amount)}</strong></p>}
             <p>{pay ? T.donePay : res.amount === 0 ? T.doneFree : T.doneCall}</p>

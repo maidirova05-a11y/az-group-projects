@@ -413,6 +413,7 @@ export const en: Dict = {
     failed: 'Could not send the registration. Check your connection and try again — or message us on WhatsApp.',
     doneTitle: 'You are registered',
     doneNumber: (id: number) => `Registration number: ${id}`,
+    doneTeamCode: (code: string) => `Team ID: ${code} — please keep it, you will need it at the olympiad`,
     donePay: 'To secure your place, pay for participation via Kaspi. In the payment comment, include the participant’s name and the registration number.',
     doneFree: 'A manager will contact you to confirm participation.',
     doneCall: 'A manager will call to confirm participation and answer your questions.',

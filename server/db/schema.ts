@@ -319,6 +319,8 @@ export const olympiadRegistrations = pgTable('olympiad_registrations', {
   note: text('note').notNull().default(''),
   /** Дата (и при необходимости время/место) олимпиады: из анкеты (поле olympiad_date) или вписывает менеджер. */
   olympiadDate: text('olympiad_date').notNull().default(''),
+  /** ID команды из 4 цифр (1000–9999) — только у анкет робототехники Atlantia (TEAM_CODE_FLOWS); выдаётся при регистрации. */
+  teamCode: text('team_code'),
   receiptAt: timestamp('receipt_at', { withTimezone: true }),
   confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
   ipHash: text('ip_hash'),
@@ -328,6 +330,7 @@ export const olympiadRegistrations = pgTable('olympiad_registrations', {
   index('olympiad_reg_site_idx').on(t.site, t.track, t.stage),
   index('olympiad_reg_phone_created_idx').on(t.phone, t.createdAt),
   index('olympiad_reg_ip_created_idx').on(t.ipHash, t.createdAt),
+  uniqueIndex('olympiad_reg_team_code_idx').on(t.teamCode).where(sql`${t.teamCode} is not null`),
 ]);
 
 /**

@@ -250,8 +250,14 @@ describe('team certificates (Atlantia robotics)', () => {
     const ip = freshIp();
     const body = robotics({ draft, certificates: [a.id, b.id, others[0].id] });
     const reg = await expectJson(await post(body, ip), 201);
-    // Повторная отправка той же анкеты (двойной клик) — тот же номер, сертификаты на месте.
-    expect((await expectJson(await post(body, ip), 201)).id).toBe(reg.id);
+    // Команде выдан ID из 4 цифр; повторная отправка той же анкеты (двойной клик) — тот же номер и тот же ID, сертификаты на месте.
+    expect(reg.teamCode).toMatch(/^[1-9]\d{3}$/);
+    const again = await expectJson(await post(body, ip), 201);
+    expect(again).toMatchObject({ id: reg.id, teamCode: reg.teamCode });
+    const st = await expectJson(await app.request(`/api/olympiad/registrations/${reg.id}/status`, {
+      method: 'POST', body: JSON.stringify({ token: again.token }), headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
+    }), 200);
+    expect(st.teamCode).toBe(reg.teamCode);
     const attached = await db().select().from(schema.teamCertificates).where(eq(schema.teamCertificates.registrationId, reg.id));
     expect(attached.map(x => x.id).sort()).toEqual([a.id, b.id, others[0].id].sort());
     // Неиспользованный черновик остался непривязанным; привязанные из черновика не удалить.
@@ -376,6 +382,23 @@ describe('team certificates (Atlantia robotics)', () => {
     const reg = await expectJson(await post(valid()), 201);
     const owner = await asOwner();
     const card = await expectJson(await owner.get(`/admin/olympiad/registrations/${reg.id}`), 200);
-    expect(card).toMatchObject({ needsCertificates: false, certificates: [] });
+    expect(card).toMatchObject({ needsCertificates: false, certificates: [], teamCode: null });
+    expect(reg.teamCode).toBeUndefined();
+  });
+
+  it('team IDs: every Atlantia robotics team gets its own 4-digit ID, visible and searchable in the admin', async () => {
+    const regs = [];
+    for (let i = 0; i < 6; i++) {
+      const draft = draftKey();
+      const cert = await expectJson(await draftUpload(draft, JPG(9000 + i)), 201);
+      regs.push(await expectJson(await post(robotics({ draft, certificates: [cert.id] })), 201));
+    }
+    const codes = regs.map(x => x.teamCode as string);
+    codes.forEach(c => expect(c).toMatch(/^[1-9]\d{3}$/));
+    expect(new Set(codes).size).toBe(codes.length);
+    const owner = await asOwner();
+    expect(await expectJson(await owner.get(`/admin/olympiad/registrations/${regs[0].id}`), 200)).toMatchObject({ teamCode: codes[0] });
+    const found = await expectJson(await owner.get(`/admin/olympiad/registrations?q=${codes[1]}&track=robotics`), 200);
+    expect(found.items.map((x: { id: number }) => x.id)).toContain(regs[1].id);
   });
 });

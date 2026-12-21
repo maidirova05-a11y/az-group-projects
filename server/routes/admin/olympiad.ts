@@ -38,7 +38,7 @@ const r = new Hono<AppEnv>();
 const cols = {
   id: t.id, site: t.site, track: t.track, stage: t.stage, participantName: t.participantName, phone: t.phone, email: t.email,
   answers: t.answers, offer: t.offer, offerAcceptedAt: t.offerAcceptedAt, lang: t.lang, referrer: t.referrer, utm: t.utm,
-  status: t.status, rejectReason: t.rejectReason, note: t.note, olympiadDate: t.olympiadDate, receiptAt: t.receiptAt, confirmedAt: t.confirmedAt,
+  status: t.status, rejectReason: t.rejectReason, note: t.note, olympiadDate: t.olympiadDate, teamCode: t.teamCode, receiptAt: t.receiptAt, confirmedAt: t.confirmedAt,
   consentVersion: t.consentVersion, consentAt: t.consentAt, crossBorderConsent: t.crossBorderConsent,
   createdAt: t.createdAt, updatedAt: t.updatedAt,
 };
@@ -80,7 +80,7 @@ function filters(q: Record<string, string | undefined>): SQL | undefined {
   const term = q.q?.trim();
   if (term) {
     const p = `%${term.replace(/[\\%_]/g, m => '\\' + m)}%`;
-    conds.push(or(ilike(t.participantName, p), ilike(t.phone, p), ilike(t.email, p), sql`${t.answers}::text ilike ${p}`)!);
+    conds.push(or(ilike(t.participantName, p), ilike(t.phone, p), ilike(t.teamCode, p), ilike(t.email, p), sql`${t.answers}::text ilike ${p}`)!);
   }
   return conds.length ? and(...conds) : undefined;
 }
@@ -124,14 +124,14 @@ r.get('/registrations/export.csv', requireOwner, async c => {
   // Колонки анкеты — объединение всех ключей в выгрузке, в порядке появления.
   const keys = new Map<string, string>();
   for (const x of rows) for (const a of x.answers) if (!keys.has(a.key)) keys.set(a.key, a.label);
-  const header = ['id', 'дата', 'олимпиада', 'направление', 'этап', 'дата олимпиады', 'участник', 'телефон', 'e-mail', ...keys.values(),
+  const header = ['id', 'ID команды', 'дата', 'олимпиада', 'направление', 'этап', 'дата олимпиады', 'участник', 'телефон', 'e-mail', ...keys.values(),
     'оферта', 'язык', 'источник', 'статус', 'чек загружен', 'оплата подтверждена', 'сертификаты (принято / загружено)', 'заметка'];
   const certs = await certificatesFor(rows.map(x => x.id));
   const lines = [header.map(csvCell).join(';')];
   for (const x of rows) {
     const byKey = new Map(x.answers.map(a => [a.key, a.value]));
     lines.push([
-      x.id, almaty.format(x.createdAt), OLYMPIAD_SITE_LABELS[x.site as OlympiadSite] ?? x.site,
+      x.id, x.teamCode ?? '', almaty.format(x.createdAt), OLYMPIAD_SITE_LABELS[x.site as OlympiadSite] ?? x.site,
       OLYMPIAD_TRACK_LABELS[x.track as OlympiadTrack] ?? x.track, OLYMPIAD_STAGE_LABELS[x.stage as OlympiadStage] ?? x.stage,
       x.olympiadDate, x.participantName, x.phone, x.email, ...[...keys.keys()].map(k => byKey.get(k) ?? ''),
       x.offer, x.lang, leadSource({ utm: x.utm ?? null, referrer: x.referrer }), OLYMPIAD_STATUS_RU[x.status as OlympiadStatus] ?? x.status,
