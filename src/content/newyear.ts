@@ -29,69 +29,92 @@ export function garland(wire: string, colors: string[]): [string, string, string
   ];
 }
 
+/** Огни мигают редким переключением класса ny-b на <html>, а не CSS-анимацией: та перерисовывала бы страницу 60 раз в секунду. */
+let lights = 0;
+export function startLights(): () => void {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {};
+  if (!lights) lights = window.setInterval(() => { if (!document.hidden) document.documentElement.classList.toggle('ny-b'); }, 1800);
+  return () => { clearInterval(lights); lights = 0; };
+}
+
+/** Есть ли у браузера видеоускорение. Без него каждый кадр любого движения рисует процессор. */
+let gpu: boolean | undefined;
+export function hasGpu(): boolean {
+  if (gpu === undefined) {
+    const gl = document.createElement('canvas').getContext('webgl', { failIfMajorPerformanceCaveat: true });
+    const info = gl?.getExtension('WEBGL_debug_renderer_info');
+    // Без видеокарты Chrome подставляет программную (SwiftShader, llvmpipe, Microsoft Basic Render)
+    gpu = Boolean(gl) && !/swiftshader|llvmpipe|software|basic render/i.test(gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '');
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+  return gpu;
+}
+
+/** Длительность, задержка и шаги анимации, выровненные по общим тактам: все слои меняются в одном кадре, 30 раз в секунду, без видеоускорения — 12. */
+export function ticks(ms: number, delay = 0) {
+  const tick = 1000 / (hasGpu() ? 30 : 12), n = Math.max(1, Math.round(ms / tick));
+  return { duration: n * tick, delay: Math.round(delay / tick) * tick, easing: `steps(${n})`, iterations: Infinity };
+}
+
 /** Форма снежинки: луч (SVG-путь вверх от центра, длина до 10), повторённый n раз по кругу. */
 export type Flake = { arm: string; n: number };
-const flakePath = ({ arm, n }: Flake) => {
-  const one = new Path2D(arm), all = new Path2D();
-  for (let i = 0; i < n; i++) all.addPath(one, new DOMMatrix().rotate(i * 360 / n));
-  return all;
-};
 
-/** Снегопад в canvas поверх родителя. Вне экрана и в фоновой вкладке не рисуется; при «меньше движения» — один неподвижный кадр. */
-export function startSnow(canvas: HTMLCanvasElement, { density = 11000, max = 90, color = '#fff', shapes = [] as Flake[], colors = ['#fff'] } = {}): () => void {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return () => {};
+/**
+ * Снегопад внутри box. Каждая снежинка — маленький отдельный слой с готовой траекторией: её двигает видеокарта,
+ * страница не перерисовывается и скрипт в кадрах не участвует (холст во весь экран заметно тормозил).
+ * Вне экрана — пауза, при «меньше движения» снежинки неподвижны.
+ * soft — блоки с текстом: над ними снежинки размыты, чтобы не мешать читать.
+ */
+export function startSnow(box: HTMLElement, { density = 13000, max = 30, color = '#fff', shapes = [] as Flake[], colors = ['#fff'], soft = [] as (Element | null)[] } = {}): () => void {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const paths = shapes.map(flakePath);
-  let w = 0, h = 0, raf = 0, last = 0, visible = true;
-  let big: { x: number; y: number; r: number; v: number; p: number; s: number; c: string; k: number }[] = [];
-  let flakes: { x: number; y: number; r: number; v: number; p: number }[] = [];
-  const draw = (t: number) => {
-    const dt = Math.min(t - last, 50) / 1000; last = t;
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = color;
-    for (const f of flakes) {
-      f.y += f.v * dt;
-      if (f.y > h + 5) { f.y = -5; f.x = Math.random() * w; }
-      ctx.globalAlpha = .35 + f.r / 5;
-      ctx.beginPath();
-      ctx.arc(f.x + Math.sin(t / 1900 + f.p) * f.r * 5, f.y, f.r, 0, 7);
-      ctx.fill();
+  const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+  let w = 0, h = 0, visible = true;
+  let runs: Animation[] = [];
+  const sync = () => runs.forEach((a) => (visible && !still ? a.play() : a.pause()));
+  const build = () => {
+    const [nw, nh] = [box.clientWidth, box.clientHeight];
+    // Адресная строка телефона чуть меняет высоту при прокрутке: из-за неё снег заново не создаём
+    if (!nw || !nh || (nw === w && Math.abs(nh - h) < 120)) return;
+    w = nw; h = nh;
+    runs.forEach((a) => a.cancel());
+    runs = [];
+    const at = box.getBoundingClientRect();
+    const zones = soft.flatMap((e) => (e ? [e.getBoundingClientRect()] : [])).map((b) => [b.left - at.left - 32, b.top - at.top - 24, b.right - at.left + 24, b.bottom - at.top + 24]);
+    /** 0 — снежинка на открытом месте, 1 — целиком над текстом. */
+    const under = (x: number, y: number) => zones.reduce((m, [l, t, e, b]) => Math.max(m, Math.min(1, Math.max(0, Math.min(x - l, e - x, y - t, b - y) / 24))), 0);
+    const nodes: HTMLElement[] = [];
+    const drop = (x: number, v: number, sway: number, spin: number, looks: { background: string; size: number; alpha: (k: number) => number }[]) => {
+      const phase = rnd(0, 7), turn = rnd(0, 360), waves = h / 260, steps = zones.length ? 32 : 14, time = (h + 40) / v * 1000, delay = -Math.random() * time;
+      for (const { background, size, alpha } of looks) {
+        const e = document.createElement('i');
+        e.style.cssText = `position:absolute;left:0;top:0;width:${size}px;height:${size}px;margin:${-size / 2}px;border-radius:50%;background:${background}`;
+        nodes.push(e);
+        runs.push(e.animate(Array.from({ length: steps + 1 }, (_, i) => {
+          const t = i / steps, px = x + Math.sin(phase + t * waves * 3) * sway, py = -20 + t * (h + 40);
+          return { transform: `translate(${px.toFixed(1)}px,${py.toFixed(1)}px) rotate(${(turn + spin * t * time / 1000).toFixed(1)}deg)`, opacity: alpha(under(px, py)) };
+        }), ticks(time, delay)));
+      }
+    };
+    const n = Math.min(max, Math.round(w * h / density));
+    for (let i = 0; i < n; i++) {
+      const r = rnd(.9, 3.2) ** 1.05;
+      drop(rnd(0, w), 10 + r * 11, r * 5, 0, [{ background: color, size: r * 2, alpha: (k) => (.35 + r / 6) * (1 - .7 * k) }]);
     }
     // Крупные узорные снежинки: медленно кружатся и покачиваются
-    ctx.lineCap = ctx.lineJoin = 'round';
-    for (const f of big) {
-      f.y += f.v * dt;
-      if (f.y > h + 16) { f.y = -16; f.x = Math.random() * w; }
-      ctx.save();
-      ctx.translate(f.x + Math.sin(t / 2300 + f.p) * 16, f.y);
-      ctx.rotate(f.p + t / 1000 * f.s);
-      ctx.scale(f.r / 10, f.r / 10);
-      ctx.globalAlpha = .9; ctx.strokeStyle = f.c; ctx.lineWidth = 12 / f.r;
-      ctx.stroke(paths[f.k]);
-      ctx.restore();
+    const m = shapes.length ? Math.max(9, Math.min(26, Math.round(w * h / 32000))) : 0;
+    for (let i = 0; i < m; i++) {
+      const r = rnd(6, 14), tint = colors[i % colors.length], { arm, n: arms } = shapes[i % shapes.length];
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 24 24"><g fill="none" stroke="${tint}" stroke-width="${(12 / r).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round">${Array.from({ length: arms }, (_, j) => `<path d="${arm}" transform="rotate(${j * 360 / arms})"/>`).join('')}</g></svg>`;
+      const looks = [{ background: `url("data:image/svg+xml,${encodeURIComponent(svg)}") center/100% 100%`, size: r * 2.4, alpha: (k: number) => .9 * (1 - k) }];
+      if (zones.length) looks.push({ background: `radial-gradient(closest-side,${tint},${tint}00)`, size: r * 3, alpha: (k) => .5 * k });
+      drop((i + Math.random()) * w / m, 14 + r * 2, 16, rnd(-23, 23), looks);
     }
-  };
-  const loop = (t: number) => { draw(t); raf = requestAnimationFrame(loop); };
-  const sync = () => {
-    cancelAnimationFrame(raf);
-    if (still) draw(0);
-    else if (visible && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); }
-  };
-  const ro = new ResizeObserver(() => {
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    w = canvas.clientWidth; h = canvas.clientHeight;
-    canvas.width = w * dpr; canvas.height = h * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = Math.min(max, Math.round(w * h / density));
-    flakes = Array.from({ length: n }, () => { const r = .9 + Math.random() ** 2 * 2.4; return { x: Math.random() * w, y: Math.random() * h, r, v: 10 + r * 11, p: Math.random() * 7 }; });
-    const m = paths.length ? Math.max(9, Math.min(34, Math.round(w * h / 26000))) : 0;
-    big = Array.from({ length: m }, (_, i) => { const r = 6 + Math.random() * 8; return { x: (i + Math.random()) * w / m, y: Math.random() * h, r, v: 14 + r * 2, p: Math.random() * 7, s: (Math.random() - .5) * .8, c: colors[i % colors.length], k: i % paths.length }; });
+    box.replaceChildren(...nodes);
     sync();
-  });
-  ro.observe(canvas);
-  const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; sync(); });
-  io.observe(canvas);
-  document.addEventListener('visibilitychange', sync);
-  return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); document.removeEventListener('visibilitychange', sync); };
+  };
+  const ro = new ResizeObserver(build);
+  ro.observe(box);
+  const io = new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; sync(); });
+  io.observe(box);
+  return () => { ro.disconnect(); io.disconnect(); runs.forEach((a) => a.cancel()); box.replaceChildren(); };
 }

@@ -18,11 +18,11 @@
 .hero:has(.ny) .panel-head { position: absolute; z-index: 4; inset: 0 0 auto; }
 .hero:has(.ny) .hero-kicker { color: var(--ink); }
 .hero .hero-banner.hero-illustrated.ny { padding-top: 92px; border-top: 0; border-radius: var(--radius); }
-/* Лёгкий блюр под текстом с мягкими краями: снежинки и ёлки за ним не мешают читать. */
+/* Дымка под текстом с мягкими краями. Снежинки над текстом размывает сам снегопад (soft в startSnow):
+   backdrop-filter поверх движущегося снега заметно тормозил страницу. */
 .hero:has(.ny) .panel-head::before, .ny .hero-copy::before {
   content: ''; position: absolute; z-index: -1; pointer-events: none;
-  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
-  background: color-mix(in srgb, var(--ny-veil, #e3eef7) 45%, transparent);
+  background: color-mix(in srgb, var(--ny-veil, #e3eef7) 60%, transparent);
 }
 :root[data-theme="dark"] .hero:has(.ny) { --ny-veil: #101c2d; }
 .hero:has(.ny) .panel-head::before { inset: 0 0 -14px; border-radius: var(--radius) var(--radius) 0 0; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
@@ -33,8 +33,8 @@
 }
 .ny .hero-mascot { position: relative; z-index: 1; }
 .ny-scene, .ny-drift { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
-.ny-drift { z-index: 2; }
-.ny-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ny-drift { z-index: 2; top: auto; height: 60px; }
+.ny-snow { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ny-hills, .ny-drift svg { position: absolute; left: 0; bottom: 0; width: 100%; }
 .ny-hills { height: 100px; fill: var(--ny-hill); }
 .ny-drift svg { height: 46px; fill: var(--ny-snow); }
@@ -67,12 +67,7 @@
   .hero .panel-head:has(.ny-greeting) .hero-kicker { display: none; }
   .ny-greeting { width: 100%; justify-content: space-between; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .ny-garland i:nth-child(2) { animation: ny-blink 3.6s ease-in-out infinite; }
-  .ny-garland i:nth-child(3) { opacity: 1; animation: ny-blink 3.6s ease-in-out -1.8s infinite; }
-  .ny-bulb { animation: ny-blink 3s ease-in-out infinite; }
-  .ny-bulb-1 { animation-delay: -1s; }
-  .ny-bulb-2 { animation-delay: -2s; }
-  @keyframes ny-blink { 50% { opacity: .15; } }
-}
+/* Переключает startLights() раз в 1,8 с */
+.ny-b .ny-garland i:nth-child(3) { opacity: 1; }
+.ny-b .ny-garland i:nth-child(2), .ny-b .ny-bulb-0, html:not(.ny-b) .ny-bulb-1 { opacity: .15; }
 @media print { .ny-garland, .ny-scene, .ny-drift, .ny-hat, .ny-greeting { display: none !important; } }

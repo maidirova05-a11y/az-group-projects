@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Snowflake } from 'lucide-react';
-import { garland, readSnow, saveSnow, startSnow } from '../content/newyear';
+import { garland, readSnow, saveSnow, startLights, startSnow } from '../content/newyear';
 import { useT } from '../i18n';
 import './newyear.css';
 
@@ -8,6 +8,7 @@ const LIGHTS = garland('#6b7a86', ['#e0142f', '#f2b134', '#2f9e6e']);
 
 /** Гирлянда по верхнему краю шапки — на всех страницах. */
 export function Garland() {
+  useEffect(startLights, []);
   return <div className="ny-garland" aria-hidden="true">{LIGHTS.map((backgroundImage, i) => <i key={i} style={{ backgroundImage }} />)}</div>;
 }
 
@@ -44,13 +45,17 @@ const SNOW = {
     { arm: 'M0 0V-10M0-4.5-2.6-6.7M0-4.5 2.6-6.7M0-7.3-1.8-8.9M0-7.3 1.8-8.9', n: 6 },
     { arm: 'M0 0V-9.5M0-6-2.4-8.2M0-6 2.4-8.2M0-3 2.6-1.5', n: 6 },
   ],
-  colors: ['#fff', '#7fb2d6', '#fff', '#7fb2d6', '#f0a0ad'],
+  colors: ['#ffffff', '#7fb2d6', '#ffffff', '#7fb2d6', '#f0a0ad'],
 };
 
 /** Зимний пейзаж баннера: лес, снегопад и сугроб, на котором сидит талисман. */
 export function WinterScene({ snow }: { snow: boolean }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => (snow && canvas.current ? startSnow(canvas.current, SNOW) : undefined), [snow]);
+  const sky = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!snow || !sky.current) return;
+    const hero = sky.current.closest('.hero');
+    return startSnow(sky.current, { ...SNOW, soft: ['.hero-copy', '.panel-head'].map((s) => hero?.querySelector(s) ?? null) });
+  }, [snow]);
   return (
     <>
       <div className="ny-scene" aria-hidden="true">
@@ -60,7 +65,7 @@ export function WinterScene({ snow }: { snow: boolean }) {
           <Fir x={418} y={262} h={176} tone="far" /><Fir x={600} y={262} h={200} tone="far" />
           <Fir x={284} y={282} h={222} tone="near" lit /><Fir x={362} y={284} h={122} tone="near" /><Fir x={216} y={286} h={78} tone="near" />
         </svg>
-        {snow && <canvas ref={canvas} />}
+        {snow && <div className="ny-snow" ref={sky} />}
       </div>
       <div className="ny-drift" aria-hidden="true">
         <svg viewBox="0 0 1200 70" preserveAspectRatio="none"><path d="M0 48Q160 26 380 46T760 34Q960 0 1200 22V70H0Z" /></svg>
