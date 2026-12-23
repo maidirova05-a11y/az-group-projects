@@ -14,7 +14,7 @@
 Посты Instagram @azgroup.kz сами становятся новостями сайта (`server/lib/instagram-sync.ts`, раз в 15 минут, включается переменной `INSTAGRAM_ACCESS_TOKEN`; токен сайт продлевает сам и хранит в таблице `instagram_state`). Заголовок/текст/«опубликовано» после создания правятся в админке и не затираются; ненужную новость снимать с публикации, а не удалять (удалённая появится снова).
 
 ## Новогоднее оформление
-Сезон 15 декабря – 14 января (время Астаны) включается и выключается сам каждый год: `src/content/newyear.ts`, `src/components/NewYear.tsx`; на сайтах Atlantia и Fibonacci — `assets/newyear.js`, на ITECX — `src/lib/newyear.ts`, `src/components/common/NewYear.tsx`. Даты сезона заданы в каждом сайте отдельно — менять во всех четырёх.
+Сезон 15 декабря – 14 января (время Астаны) включается и выключается сам каждый год: `src/content/newyear.ts`, `src/components/NewYear.tsx`; на сайтах Atlantia и Fibonacci — `assets/newyear.js`, на ITECX — `src/lib/newyear.ts`, `src/components/common/NewYear.tsx`, на Ascora — `client/src/utils/newyear.js`, `client/src/components/NewYear.jsx`. Даты сезона заданы в каждом сайте отдельно — менять во всех пяти.
 
 ## Хостинг
 С 03.11.2026 сайт работает на VPS Hoster.kz (Астана), а не на Vercel; устройство и настройка — `docs/HOSTER-KZ.md`, скрипты — `deploy/`. Сервер общий с другими проектами владельца: их не трогать, у нашего сайта свои пользователь, база, порт и nginx-сайт (см. `docs/HOSTER-KZ.md`).
