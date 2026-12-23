@@ -38,10 +38,19 @@ function Fir({ x, y, h, tone, lit = false }: { x: number; y: number; h: number; 
   );
 }
 
+/** Классические шестилучевые снежинки; каждая пятая — розоватая, в тон фирменному красному. */
+const SNOW = {
+  shapes: [
+    { arm: 'M0 0V-10M0-4.5-2.6-6.7M0-4.5 2.6-6.7M0-7.3-1.8-8.9M0-7.3 1.8-8.9', n: 6 },
+    { arm: 'M0 0V-9.5M0-6-2.4-8.2M0-6 2.4-8.2M0-3 2.6-1.5', n: 6 },
+  ],
+  colors: ['#fff', '#7fb2d6', '#fff', '#7fb2d6', '#f0a0ad'],
+};
+
 /** Зимний пейзаж баннера: лес, снегопад и сугроб, на котором сидит талисман. */
 export function WinterScene({ snow }: { snow: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => (snow && canvas.current ? startSnow(canvas.current) : undefined), [snow]);
+  useEffect(() => (snow && canvas.current ? startSnow(canvas.current, SNOW) : undefined), [snow]);
   return (
     <>
       <div className="ny-scene" aria-hidden="true">

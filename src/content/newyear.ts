@@ -29,12 +29,22 @@ export function garland(wire: string, colors: string[]): [string, string, string
   ];
 }
 
+/** Форма снежинки: луч (SVG-путь вверх от центра, длина до 10), повторённый n раз по кругу. */
+export type Flake = { arm: string; n: number };
+const flakePath = ({ arm, n }: Flake) => {
+  const one = new Path2D(arm), all = new Path2D();
+  for (let i = 0; i < n; i++) all.addPath(one, new DOMMatrix().rotate(i * 360 / n));
+  return all;
+};
+
 /** Снегопад в canvas поверх родителя. Вне экрана и в фоновой вкладке не рисуется; при «меньше движения» — один неподвижный кадр. */
-export function startSnow(canvas: HTMLCanvasElement, { density = 11000, max = 90, color = '#fff' } = {}): () => void {
+export function startSnow(canvas: HTMLCanvasElement, { density = 11000, max = 90, color = '#fff', shapes = [] as Flake[], colors = ['#fff'] } = {}): () => void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return () => {};
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const paths = shapes.map(flakePath);
   let w = 0, h = 0, raf = 0, last = 0, visible = true;
+  let big: { x: number; y: number; r: number; v: number; p: number; s: number; c: string; k: number }[] = [];
   let flakes: { x: number; y: number; r: number; v: number; p: number }[] = [];
   const draw = (t: number) => {
     const dt = Math.min(t - last, 50) / 1000; last = t;
@@ -47,6 +57,19 @@ export function startSnow(canvas: HTMLCanvasElement, { density = 11000, max = 90
       ctx.beginPath();
       ctx.arc(f.x + Math.sin(t / 1900 + f.p) * f.r * 5, f.y, f.r, 0, 7);
       ctx.fill();
+    }
+    // Крупные узорные снежинки: медленно кружатся и покачиваются
+    ctx.lineCap = ctx.lineJoin = 'round';
+    for (const f of big) {
+      f.y += f.v * dt;
+      if (f.y > h + 16) { f.y = -16; f.x = Math.random() * w; }
+      ctx.save();
+      ctx.translate(f.x + Math.sin(t / 2300 + f.p) * 16, f.y);
+      ctx.rotate(f.p + t / 1000 * f.s);
+      ctx.scale(f.r / 10, f.r / 10);
+      ctx.globalAlpha = .9; ctx.strokeStyle = f.c; ctx.lineWidth = 12 / f.r;
+      ctx.stroke(paths[f.k]);
+      ctx.restore();
     }
   };
   const loop = (t: number) => { draw(t); raf = requestAnimationFrame(loop); };
@@ -62,6 +85,8 @@ export function startSnow(canvas: HTMLCanvasElement, { density = 11000, max = 90
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const n = Math.min(max, Math.round(w * h / density));
     flakes = Array.from({ length: n }, () => { const r = .9 + Math.random() ** 2 * 2.4; return { x: Math.random() * w, y: Math.random() * h, r, v: 10 + r * 11, p: Math.random() * 7 }; });
+    const m = paths.length ? Math.max(9, Math.min(34, Math.round(w * h / 26000))) : 0;
+    big = Array.from({ length: m }, (_, i) => { const r = 6 + Math.random() * 8; return { x: (i + Math.random()) * w / m, y: Math.random() * h, r, v: 14 + r * 2, p: Math.random() * 7, s: (Math.random() - .5) * .8, c: colors[i % colors.length], k: i % paths.length }; });
     sync();
   });
   ro.observe(canvas);
