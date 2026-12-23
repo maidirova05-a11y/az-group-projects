@@ -12,6 +12,7 @@ import { localize, localizeSetting, parseLang } from '../lib/i18n.js';
 import { log } from '../lib/logger.js';
 import { cached, respondCached } from '../lib/cache.js';
 import { about, achievements, contacts, keyStats, links } from '../../src/data/site.js';
+import { withoutHidden } from '../../src/data/hidden.js';
 
 const { programs, events, projects, news, partners, faqs, settings } = schema;
 
@@ -83,7 +84,7 @@ export async function buildPublicContent(lang: ReturnType<typeof parseLang>): Pr
     settings: resolved as PublicContent['settings'],
   };
 
-  return payload;
+  return withoutHidden(payload);
 }
 
 r.get('/content', async c => {

@@ -8,6 +8,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import type { AppEnv } from '../types.js';
 import { db, schema } from '../db/client.js';
 import { DEFAULT_LANG, LANGS } from '../../shared/i18n.js';
+import { isHiddenProject } from '../../src/data/hidden.js';
 import { SITE_ROUTES, projectPath, routePath } from '../../shared/routes.js';
 import { cached, respondCached } from '../lib/cache.js';
 
@@ -53,8 +54,8 @@ export async function buildSitemap(): Promise<string> {
     const lastmod = path === '/' || path === '/events' ? contentDay : path === '/news' ? newsDay : null;
     return entry(path, lastmod, PRIORITY[path] ?? '0.6', WEEKLY.has(path) ? 'weekly' : 'monthly');
   });
-  // Страницы проектов /projects/<slug> — свои запросы («олимпиада Фибоначчи», «Astana Tech Cup регистрация»).
-  for (const p of projectRows) parts.push(entry(projectPath(p.slug), day(p.updatedAt), '0.8', 'monthly'));
+  // Страницы проектов /projects/<slug> — свои запросы («олимпиада Фибоначчи», «ITECX регистрация»).
+  for (const p of projectRows) if (!isHiddenProject(p.slug)) parts.push(entry(projectPath(p.slug), day(p.updatedAt), '0.8', 'monthly'));
   for (const a of articles) parts.push(entry(`/news?id=${a.id}`, day(a.updatedAt > new Date(a.date) ? a.updatedAt : a.date), '0.5', 'yearly'));
 
   return `<?xml version="1.0" encoding="UTF-8"?>

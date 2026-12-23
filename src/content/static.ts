@@ -8,6 +8,7 @@
 import type { ContentTranslationSource, Lang } from '@shared/i18n';
 import type { EventDTO, PublicContent } from '@shared/schemas';
 import { calendarPrograms } from '../data/calendar';
+import { withoutHidden } from '../data/hidden';
 import { companyPrograms, projects as siteProjects } from '../data/projects';
 import { about, achievements, contacts, faq, keyStats, links, news, partners } from '../data/site';
 import kkContent from '../i18n/content/kk';
@@ -96,7 +97,7 @@ export function buildStaticContent(lang: Lang = 'ru'): PublicContent {
     },
   };
 
-  const content: PublicContent = {
+  const content = withoutHidden<PublicContent>({
     lang,
     programs,
     projects,
@@ -114,7 +115,7 @@ export function buildStaticContent(lang: Lang = 'ru'): PublicContent {
         about: merge(settings.about, tr.settings.about),
       }
       : settings,
-  };
+  });
   cache.set(lang, content);
   return content;
 }
