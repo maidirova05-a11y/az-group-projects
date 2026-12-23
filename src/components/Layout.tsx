@@ -8,6 +8,8 @@ import Search from './Search';
 import ThemeToggle from './ThemeToggle';
 import LangSwitch from './LangSwitch';
 import { useT } from '../i18n';
+import { newYear } from '../content/newyear';
+import { Garland } from './NewYear';
 
 /** Instagram нет в lucide-react v1 — простой контурный знак. */
 function InstagramIcon({ size = 18 }: { size?: number }) {
@@ -41,6 +43,7 @@ function Header({ onSearch }: { onSearch: () => void }) {
   const { layout: t, theme } = useT();
   return (
     <header className="topbar">
+      {newYear() && <Garland />}
       <a className="brand" {...linkProps('/')} aria-label={t.brandHome}>
         <img src="/logos/azgroup.png" alt="AZ Group" width="150" height="19" />
         <span className="brand-sep" aria-hidden="true" />

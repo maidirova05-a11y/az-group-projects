@@ -12,6 +12,8 @@ import { linkProps } from '../router';
 import { DateBox } from './events/DateBox';
 import { programVars } from './events/color';
 import { useT, type Dict } from '../i18n';
+import { newYear } from '../content/newyear';
+import { Greeting, SantaHat, WinterScene, useSnow } from '../components/NewYear';
 
 type Audience = 'students' | 'teachers' | 'schools';
 type AudKey = keyof Dict['home']['aud'];
@@ -59,6 +61,9 @@ export default function Home() {
   const t = useT().home;
   const [audience, setAudience] = useState<Audience>('students');
   const [today] = useState(() => toISODate(new Date()));
+  // Новогоднее оформление баннера: год в сезон, иначе null.
+  const [ny] = useState(() => newYear());
+  const [snow, setSnow] = useSnow();
   const teachersFaq = faqs.find(f => isTeachersFaq(f.answer) || isTeachersFaq(f.question));
   const audTo = (key: AudKey, to?: string) => (key === 'attestation' && teachersFaq ? `/faq#faq-${teachersFaq.id}` : to);
   const upcoming = useMemo(() => upcomingEvents(programs, today).slice(0, 5), [programs, today]);
@@ -67,8 +72,9 @@ export default function Home() {
     <>
       <Panel className="hero">
         {/* Подпись над баннером — не заголовок: первым заголовком страницы должен быть h1. */}
-        <div className="panel-head"><p className="hero-kicker">{t.heroPanel}</p></div>
-        <div className="hero-banner hero-illustrated">
+        <div className="panel-head"><p className="hero-kicker">{t.heroPanel}</p>{ny && <Greeting year={ny} snow={snow} onSnow={setSnow} />}</div>
+        <div className={`hero-banner hero-illustrated${ny ? ' ny' : ''}`}>
+          {ny && <WinterScene snow={snow} />}
           <div className="hero-copy">
             <h1>{t.heroTitle}</h1>
             <p>{t.heroLead}</p>
@@ -77,6 +83,7 @@ export default function Home() {
           {/* Талисман AZ Group — декоративный, в своей колонке: никогда не перекрывает заголовок и поиск. */}
           <div className="hero-mascot" aria-hidden="true">
             <img src="/images/az-explorer.webp" alt="" width="720" height="720" loading="eager" decoding="async" />
+            {ny && <SantaHat />}
           </div>
         </div>
       </Panel>
