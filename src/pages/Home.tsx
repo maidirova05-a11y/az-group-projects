@@ -12,12 +12,13 @@ import { linkProps } from '../router';
 import { DateBox } from './events/DateBox';
 import { programVars } from './events/color';
 import { useT, type Dict } from '../i18n';
+import { isHiddenProject } from '../data/hidden';
 import { newYear } from '../content/newyear';
 import { Greeting, SantaHat, WinterScene, useSnow } from '../components/NewYear';
 
 type Audience = 'students' | 'teachers' | 'schools';
 type AudKey = keyof Dict['home']['aud'];
-type AudTile = { key: AudKey; to?: string; href?: string; Icon: LucideIcon };
+type AudTile = { key: AudKey; to?: string; href?: string; Icon: LucideIcon; /** плитка исчезает вместе со скрытым проектом (src/data/hidden.ts) */ project?: string };
 
 /** Плитки по аудиториям; подписи — в словаре (home.aud.*). */
 const AUDIENCE: Record<Audience, AudTile[]> = {
@@ -25,9 +26,9 @@ const AUDIENCE: Record<Audience, AudTile[]> = {
     { key: 'fibonacci', to: '/events?q=Fibonacci', Icon: Trophy },
     { key: 'atlantia', to: '/events?q=Atlantia', Icon: Atom },
     { key: 'itecx', to: '/events?q=ITECX', Icon: Lightbulb },
-    { key: 'techCup', to: '/events?q=Astana Tech Cup', Icon: Bot },
+    { key: 'techCup', to: '/events?q=Astana Tech Cup', Icon: Bot, project: 'astanatechcup' },
     { key: 'camps', to: '/projects#international-camp', Icon: Plane },
-    { key: 'onerlab', href: 'https://onerlab.kz', Icon: Palette },
+    { key: 'onerlab', href: 'https://onerlab.kz', Icon: Palette, project: 'onerlab' },
   ],
   teachers: [
     { key: 'rcAcademy', to: '/events?q=RoboCoach International', Icon: GraduationCap },
@@ -107,7 +108,7 @@ export default function Home() {
         action={<Segmented label={t.forWhom} value={audience} onChange={setAudience} options={[{ id: 'students', label: t.audiences.students }, { id: 'teachers', label: t.audiences.teachers }, { id: 'schools', label: t.audiences.schools }]} />}
       >
         <div className="audience">
-          <div className="tile-grid">{AUDIENCE[audience].map(({ key, to, ...tile }) => <Tile key={key} {...tile} to={audTo(key, to)} label={t.aud[key].label} note={t.aud[key].note} />)}</div>
+          <div className="tile-grid">{AUDIENCE[audience].filter(x => !isHiddenProject(x.project)).map(({ key, to, href, Icon }) => <Tile key={key} href={href} Icon={Icon} to={audTo(key, to)} label={t.aud[key].label} note={t.aud[key].note} />)}</div>
           <img className="audience-art illus" src={AUDIENCE_ART[audience]} alt="" width="240" height="240" loading="lazy" />
         </div>
       </Panel>

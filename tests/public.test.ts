@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { SETTINGS, type PublicContent } from '../shared/schemas';
+import { HIDDEN_PROJECTS } from '../src/data/hidden';
 import { asOwner, Client, db, expectJson, schema } from './helpers';
 import { invalidatePublicCache } from '../server/lib/cache';
 
@@ -62,8 +63,12 @@ describe('GET /api/public/content', () => {
     const { data } = await getContent();
     const count = async (t: typeof schema.faqs | typeof schema.projects | typeof schema.partners | typeof schema.news | typeof schema.programs) =>
       (await db().select({ n: sql<number>`count(*)::int` }).from(t as typeof schema.faqs).where(eq((t as typeof schema.faqs).published, true)))[0].n;
-    expect(data.programs.length).toBe(await count(schema.programs));
-    expect(data.projects.length).toBe(await count(schema.projects));
+    // Временно скрытые проекты и их программы (src/data/hidden.ts) сайт не отдаёт, хотя в базе они опубликованы.
+    const inHidden = async (t: typeof schema.programs | typeof schema.projects, col: typeof schema.programs.projectSlug | typeof schema.projects.slug) =>
+      (await db().select({ n: sql<number>`count(*)::int` }).from(t as typeof schema.projects).where(and(eq((t as typeof schema.projects).published, true), inArray(col, [...HIDDEN_PROJECTS]))))[0].n;
+    expect(data.programs.length).toBe(await count(schema.programs) - await inHidden(schema.programs, schema.programs.projectSlug));
+    expect(data.projects.length).toBe(await count(schema.projects) - await inHidden(schema.projects, schema.projects.slug));
+    expect(data.projects.some(p => HIDDEN_PROJECTS.includes(p.slug))).toBe(false);
     expect(data.partners.length).toBe(await count(schema.partners));
     expect(data.faqs.length).toBe(await count(schema.faqs));
     expect(data.news.length).toBe(await count(schema.news));

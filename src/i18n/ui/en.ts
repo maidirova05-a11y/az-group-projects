@@ -8,24 +8,24 @@ export const en: Dict = {
   seo: {
     homeTitle: 'AZ Group — International Olympiads & Competitions for Students in Kazakhstan 2026',
     titleSuffix: ' — AZ Group',
-    description: 'Fibonacci and Atlantia olympiads for grades 3–12, the ITECX science congress, the Astana Tech Cup robotics championship, camps and exchange abroad. 2026–2027 calendar, online registration, certificates, diplomas and grants.',
+    description: 'Fibonacci and Atlantia olympiads for grades 3–12, the ITECX science congress, camps and exchange abroad. 2026–2027 calendar, online registration, certificates, diplomas and grants.',
     ogLocale: 'en_GB',
     ogLocales: { ru: 'ru_RU', kk: 'kk_KZ', en: 'en_GB' },
     pages: {
       home: {
         title: 'AZ Group — International Olympiads & Competitions for Students in Kazakhstan 2026',
-        description: 'Fibonacci and Atlantia olympiads for grades 3–12, the ITECX science congress, the Astana Tech Cup robotics championship, camps and exchange abroad. 2026–2027 calendar, online registration, certificates, diplomas and grants.',
-        keywords: 'AZ Group, АЗ Групп, Азгруп, аз груп, AZGroup, azgroup.kz, international olympiads Kazakhstan, olympiads for school students 2026, Fibonacci olympiad, Atlantia olympiad, ITECX, Astana Tech Cup, robotics championship Astana, summer camp abroad for students, international education company Kazakhstan, student competitions Central Asia, AZ Group, Fibonacci olympiads, maths olympiads, education projects, international programmes, competitions for students, grant, science conference, education festivals, international camps, student exchange programmes',
+        description: 'Fibonacci and Atlantia olympiads for grades 3–12, the ITECX science congress, camps and exchange abroad. 2026–2027 calendar, online registration, certificates, diplomas and grants.',
+        keywords: 'AZ Group, АЗ Групп, Азгруп, аз груп, AZGroup, azgroup.kz, international olympiads Kazakhstan, olympiads for school students 2026, Fibonacci olympiad, Atlantia olympiad, ITECX, summer camp abroad for students, international education company Kazakhstan, student competitions Central Asia, AZ Group, Fibonacci olympiads, maths olympiads, education projects, international programmes, competitions for students, grant, science conference, education festivals, international camps, student exchange programmes',
       },
       events: {
         title: 'Olympiad & Competition Calendar 2026–2027 for Students — AZ Group',
-        description: 'Registration deadlines and dates for the Fibonacci and Atlantia olympiads, the ITECX congress, the Astana Tech Cup championship, RoboCoach tournaments and camps abroad in the 2026–2027 season. Pick an event and register online.',
+        description: 'Registration deadlines and dates for the Fibonacci and Atlantia olympiads, the ITECX congress, RoboCoach tournaments and camps abroad in the 2026–2027 season. Pick an event and register online.',
         keywords: 'olympiad calendar Kazakhstan 2026, international olympiad Kazakhstan registration, upcoming student competitions 2026, olympiad registration deadline, take part in an olympiad online, olympiad participation fee, olympiad world final, AZ Group events, competitions for students, events calendar, maths olympiads',
       },
       projects: {
-        title: 'Olympiads, ITECX, Astana Tech Cup, Camps Abroad — AZ Group Projects',
+        title: 'Olympiads, ITECX, Camps Abroad — AZ Group Projects',
         description: 'All AZ Group programmes: international subject olympiads for grades 3–12, the ITECX student science congress, a robotics and drone championship, camps and exchange abroad, programmes for teachers and schools.',
-        keywords: 'Fibonacci International Olympiad, Atlantia STEM Olympiads, international math olympiad grades 3–11, informatics physics chemistry biology olympiad, international science project competition for students, student research congress Astana, science fair Kazakhstan 2026, robotics competition Kazakhstan students, Astana Tech Cup registration, student exchange programme Kazakhstan, language camp abroad 2026, teacher training robotics certificate, programmes for schools Kazakhstan, Fibonacci International Olympiads subject olympiads, ITECX international science conference, Global Edtech Festival education festival, Astana Tech Cup national robotics championship, International Camp camps abroad, Fibonacci Exchange Program international exchange',
+        keywords: 'Fibonacci International Olympiad, Atlantia STEM Olympiads, international math olympiad grades 3–11, informatics physics chemistry biology olympiad, international science project competition for students, student research congress Astana, science fair Kazakhstan 2026, robotics competition Kazakhstan students, student exchange programme Kazakhstan, language camp abroad 2026, teacher training robotics certificate, programmes for schools Kazakhstan, Fibonacci International Olympiads subject olympiads, ITECX international science conference, Global Edtech Festival education festival, International Camp camps abroad, Fibonacci Exchange Program international exchange',
       },
       about: {
         title: 'About AZ Group — International Olympiad Organiser in Kazakhstan',
@@ -34,7 +34,7 @@ export const en: Dict = {
       },
       news: {
         title: 'News & Results of the Fibonacci, Atlantia and ITECX Olympiads — AZ Group',
-        description: 'Fibonacci and Atlantia olympiad results, ITECX congress and Astana Tech Cup winners, announcements of the new season, teacher training and camps abroad.',
+        description: 'Fibonacci and Atlantia olympiad results, ITECX congress winners, announcements of the new season, teacher training and camps abroad.',
         keywords: 'Fibonacci olympiad results 2026, olympiad results for students, olympiad winners list, AZ Group news, olympiad 2026 announcement, world final Antalya Rome Barcelona, RoboCoach International robotics training for teachers, Bilim Talks seminar for teachers, teacher attestation, Ustaz platform, Fibonacci International Robot Olympiad',
       },
       partners: {
@@ -53,9 +53,9 @@ export const en: Dict = {
         keywords: 'AZ Group contacts Astana, AZ Group phone WhatsApp, olympiad participation request, sign up for an olympiad, advice on olympiads and camps, azgroup.kz, leave a request, AZ Group Astana Samal 12 Spaces',
       },
       register: {
-        title: 'Register for Fibonacci, ITECX, Astana Tech Cup 2026–2027 — AZ Group',
-        description: 'Online registration for the Fibonacci and Atlantia olympiads, the ITECX congress, the Astana Tech Cup championship, teacher trainings and camps. Choose a city and date, fill in the form and pay via Kaspi.',
-        keywords: 'olympiad registration 2026, register for Fibonacci olympiad, online olympiad registration for students, pay for olympiad Kaspi, ITECX registration, Astana Tech Cup registration, take part in an olympiad, AZ Group registration',
+        title: 'Register for Fibonacci, ITECX 2026–2027 — AZ Group',
+        description: 'Online registration for the Fibonacci and Atlantia olympiads, the ITECX congress, teacher trainings and camps. Choose a city and date, fill in the form and pay via Kaspi.',
+        keywords: 'olympiad registration 2026, register for Fibonacci olympiad, online olympiad registration for students, pay for olympiad Kaspi, ITECX registration, take part in an olympiad, AZ Group registration',
       },
       offer: {
         title: 'AZ Group Public Offer — Terms of Participation and Payment',
@@ -64,7 +64,7 @@ export const en: Dict = {
       },
       verify: {
         title: 'AZ Group Certificate and Diploma Verification — Check by Number',
-        description: 'Verify the authenticity of a certificate or diploma from the Fibonacci and Atlantia olympiads, the ITECX congress or the Astana Tech Cup by its document number.',
+        description: 'Verify the authenticity of a certificate or diploma from the Fibonacci and Atlantia olympiads or the ITECX congress by its document number.',
         keywords: 'olympiad certificate verification, diploma authenticity check, verify olympiad diploma by number, participant certificate check, AZ Group certificate',
       },
       privacy: {
@@ -258,7 +258,7 @@ export const en: Dict = {
   },
 
   projects: {
-    lead: 'Olympiads, robotics championships, science congresses, festivals, camps abroad and creative academies — all under one AZ Group roof.',
+    lead: 'Olympiads, robotics championships, science congresses, festivals and camps abroad — all under one AZ Group roof.',
     category: 'Category',
     all: 'All',
     sites: 'Projects with their own websites',

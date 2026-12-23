@@ -1,3 +1,4 @@
+import { HIDDEN_PROJECTS } from '../src/data/hidden';
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { LANGS } from '../shared/i18n';
@@ -23,7 +24,9 @@ describe('GET /api/sitemap.xml', () => {
     // Страницы проектов на всех языках.
     expect(xml).toContain('<loc>https://www.azgroup.kz/projects/fibonacci</loc>');
     expect(xml).toContain('<loc>https://www.azgroup.kz/kk/projects/itecx</loc>');
-    expect(xml).toContain('<loc>https://www.azgroup.kz/en/projects/astanatechcup</loc>');
+    expect(xml).toContain('<loc>https://www.azgroup.kz/en/projects/ascora</loc>');
+    // Временно скрытые проекты (src/data/hidden.ts) в карту не попадают.
+    for (const slug of HIDDEN_PROJECTS) expect(xml).not.toContain(`/projects/${slug}<`);
   });
 
   it('includes published news with body (all languages, lastmod) and skips unpublished', async () => {

@@ -13,6 +13,9 @@
 ## Новости из Instagram
 Посты Instagram @azgroup.kz сами становятся новостями сайта (`server/lib/instagram-sync.ts`, раз в 15 минут, включается переменной `INSTAGRAM_ACCESS_TOKEN`; токен сайт продлевает сам и хранит в таблице `instagram_state`). Заголовок/текст/«опубликовано» после создания правятся в админке и не затираются; ненужную новость снимать с публикации, а не удалять (удалённая появится снова).
 
+## Временно скрытые проекты
+По просьбе владельца с сайта скрыты Astana Tech Cup, SmartHub и OnerLab (проекты, их даты, плитки главной, карта сайта): список — `src/data/hidden.ts`, в базе и админке они остались опубликованными. Вернуть — убрать slug из списка; упоминания Astana Tech Cup в SEO-текстах (`src/i18n/ui/*`, `index.html`) и слова про творческие академии в описании раздела «Проекты» возвращать отдельно из истории git.
+
 ## Новогоднее оформление
 Сезон 15 декабря – 14 января (время Астаны) включается и выключается сам каждый год: `src/content/newyear.ts`, `src/components/NewYear.tsx`; на сайтах Atlantia и Fibonacci — `assets/newyear.js`, на ITECX — `src/lib/newyear.ts`, `src/components/common/NewYear.tsx`, на Ascora — `client/src/utils/newyear.js`, `client/src/components/NewYear.jsx`. Даты сезона заданы в каждом сайте отдельно — менять во всех пяти.
 
