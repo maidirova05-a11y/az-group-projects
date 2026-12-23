@@ -143,6 +143,7 @@ export const en: Dict = {
 
   home: {
     heroPanel: 'Educational opportunities start here',
+    newYear: { greeting: (year: number) => `Happy New Year ${year}!`, snowOn: 'Turn the snow on', snowOff: 'Turn the snow off' },
     heroTitle: 'Olympiads, championships, science conferences and study abroad',
     heroLead: 'International opportunities for students, teachers and schools in Kazakhstan',
     popular: 'Popular',

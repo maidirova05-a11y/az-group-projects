@@ -1,0 +1,59 @@
+/* Новогоднее оформление (src/components/NewYear.tsx). Классы ny-* есть на странице только в сезон. */
+.ny-garland { position: absolute; z-index: -1; inset: 0 0 auto; height: 22px; overflow: hidden; pointer-events: none; }
+.ny-garland i { position: absolute; inset: 0; background-repeat: repeat-x; }
+.ny-garland i:nth-child(3) { opacity: .15; }
+
+.hero .hero-banner.hero-illustrated.ny {
+  --ny-snow: #fff; --ny-hill: #eef5fb; --ny-far: #a9c3d3; --ny-near: #1f6352; --ny-cap: #fff;
+  position: relative;
+  background: linear-gradient(#cfe3f2, #e6f0f8 70%);
+}
+:root[data-theme="dark"] .hero .hero-banner.hero-illustrated.ny {
+  --ny-snow: #c3d3e4; --ny-hill: #24384f; --ny-far: #2c465e; --ny-near: #17483f; --ny-cap: #b9cbdc;
+  background: linear-gradient(#0d1726, #1a2b40);
+}
+.ny .hero-copy { position: relative; z-index: 3; }
+.ny .hero-mascot { position: relative; z-index: 1; }
+.ny-scene, .ny-drift { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.ny-drift { z-index: 2; }
+.ny-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ny-hills, .ny-drift svg { position: absolute; left: 0; bottom: 0; width: 100%; }
+.ny-hills { height: 100px; fill: var(--ny-hill); }
+.ny-drift svg { height: 46px; fill: var(--ny-snow); }
+.ny-forest { position: absolute; right: 0; bottom: 0; width: 640px; height: 300px; }
+.ny-fir-far { fill: var(--ny-far); opacity: .8; }
+.ny-fir-near { fill: var(--ny-near); }
+.ny-cap { fill: var(--ny-cap); opacity: .92; }
+.ny-fir-far .ny-cap { opacity: .5; }
+.ny-trunk { fill: #6b4a3a; }
+.ny-star, .ny-bulb-1 { fill: #f7c04a; }
+.ny-bulb-0 { fill: #ff4a62; }
+.ny-bulb-2 { fill: #fff3cf; }
+/* Колпак сидит на шлеме робота: проценты — от картинки талисмана. */
+.ny-hat { position: absolute; left: 44%; top: -13%; width: 43%; height: auto; transform: rotate(13deg); }
+
+.ny-greeting { display: flex; align-items: center; gap: var(--space-1); margin: -8px -8px -8px 0; font-size: var(--fs-md); }
+.ny-greeting strong { font-weight: 600; color: var(--brand-ink); }
+.ny-greeting .icon-btn { color: var(--muted); }
+.ny-greeting .icon-btn[data-on='true'] { color: var(--brand-ink); }
+.ny-greeting .icon-btn:hover { background: var(--tile); }
+
+@media (max-width: 1100px) { .ny-forest { width: 510px; height: 240px; } }
+@media (max-width: 767px) {
+  .hero .hero-banner.hero-illustrated.ny { padding-bottom: 118px; }
+  .ny-forest { width: 100%; height: 130px; }
+  .ny-hills { height: 70px; }
+  .ny-drift svg { height: 30px; }
+  /* В узкой шапке баннера остаётся одно поздравление. */
+  .hero .panel-head:has(.ny-greeting) .hero-kicker { display: none; }
+  .ny-greeting { width: 100%; justify-content: space-between; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ny-garland i:nth-child(2) { animation: ny-blink 3.6s ease-in-out infinite; }
+  .ny-garland i:nth-child(3) { opacity: 1; animation: ny-blink 3.6s ease-in-out -1.8s infinite; }
+  .ny-bulb { animation: ny-blink 3s ease-in-out infinite; }
+  .ny-bulb-1 { animation-delay: -1s; }
+  .ny-bulb-2 { animation-delay: -2s; }
+  @keyframes ny-blink { 50% { opacity: .15; } }
+}
+@media print { .ny-garland, .ny-scene, .ny-drift, .ny-hat, .ny-greeting { display: none !important; } }
