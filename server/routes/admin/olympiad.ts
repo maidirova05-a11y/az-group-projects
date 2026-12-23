@@ -7,6 +7,8 @@
  *  GET    /registrations/:id
  *  PATCH  /registrations/:id   (olympiadUpdate)
  *  DELETE /registrations/:id   (вместе с чеками)
+ *  POST   /registrations/:id/invitation     — отправить приглашение на Евразийский этап (или ещё раз) → карточка анкеты
+ *  GET    /registrations/:id/invitation.pdf — открытка с ID команды, как в письме
  *  GET    /registrations/export.csv — только owner
  *  PATCH  /team-certificates/:id  (teamCertificateReview) — принять / отклонить сертификат команды → карточка анкеты
  *  GET    /team-certificates/:id/file — файл сертификата (?download=1 — скачать)
@@ -23,9 +25,11 @@ import { requireOwner } from '../../auth/middleware.js';
 import { receiptsFor } from '../../lib/receipts.js';
 import { certificatesFor } from '../../lib/team-certificates.js';
 import { checkOne } from '../../lib/cert-ocr.js';
+import { deliverInvitation, invitationPdf, invitationsEnabled, queueInvitation } from '../../lib/robotics-invitation.js';
 import {
   OLYMPIAD_SITE_LABELS, OLYMPIAD_SITES, OLYMPIAD_STAGE_LABELS, OLYMPIAD_STAGES, OLYMPIAD_STATUSES, OLYMPIAD_TRACK_LABELS, TEAM_CERT_MIMES,
-  needsCertificates, olympiadUpdate, teamCertificateReview,
+  hasInvitation, needsCertificates, olympiadUpdate, teamCertificateReview,
+  type InvitationDTO,
   type OlympiadRegistrationDTO, type OlympiadSite, type OlympiadStage, type OlympiadStatus, type OlympiadTrack, type ReceiptDTO,
   type TeamCertificateDTO,
 } from '../../../shared/schemas.js';
@@ -39,13 +43,17 @@ const cols = {
   id: t.id, site: t.site, track: t.track, stage: t.stage, participantName: t.participantName, phone: t.phone, email: t.email,
   answers: t.answers, offer: t.offer, offerAcceptedAt: t.offerAcceptedAt, lang: t.lang, referrer: t.referrer, utm: t.utm,
   status: t.status, rejectReason: t.rejectReason, note: t.note, olympiadDate: t.olympiadDate, teamCode: t.teamCode, receiptAt: t.receiptAt, confirmedAt: t.confirmedAt,
+  invitationStatus: t.invitationStatus, invitationSentAt: t.invitationSentAt, invitationError: t.invitationError,
   consentVersion: t.consentVersion, consentAt: t.consentAt, crossBorderConsent: t.crossBorderConsent,
   createdAt: t.createdAt, updatedAt: t.updatedAt,
 };
-type Row = Omit<typeof t.$inferSelect, 'ipHash' | 'tokenHash'>;
+type Row = Omit<typeof t.$inferSelect, 'ipHash' | 'tokenHash' | 'invitationAttempts' | 'invitationRequestedAt' | 'invitationNextAt'>;
 
-const toDTO = (x: Row, receipts: ReceiptDTO[] = [], certificates: TeamCertificateDTO[] = []): OlympiadRegistrationDTO => ({
+const toDTO = ({ invitationStatus, invitationSentAt, invitationError, ...x }: Row, receipts: ReceiptDTO[] = [], certificates: TeamCertificateDTO[] = []): OlympiadRegistrationDTO => ({
   ...x,
+  invitation: hasInvitation(x) && x.teamCode ? {
+    status: invitationStatus as InvitationDTO['status'], sentAt: invitationSentAt?.toISOString() ?? null, error: invitationError, mailReady: invitationsEnabled(),
+  } : null,
   site: x.site as OlympiadSite, track: x.track as OlympiadTrack, stage: x.stage as OlympiadStage, status: x.status as OlympiadStatus,
   lang: (LANGS as readonly string[]).includes(x.lang ?? '') ? (x.lang as Lang) : null,
   utm: x.utm ?? null,
@@ -159,22 +167,61 @@ r.patch('/registrations/:id', async c => {
   const id = idParam(c);
   const patch = await body(c, olympiadUpdate);
   const set: Partial<typeof t.$inferInsert> = { ...patch, updatedAt: new Date() };
+  let invite = false;
   if (patch.status === 'confirmed') {
-    const [cur] = await db().select({ site: t.site, track: t.track, offer: t.offer }).from(t).where(eq(t.id, id)).limit(1);
+    const [cur] = await db().select({
+      site: t.site, track: t.track, stage: t.stage, offer: t.offer, status: t.status, email: t.email, teamCode: t.teamCode, invitationStatus: t.invitationStatus,
+    }).from(t).where(eq(t.id, id)).limit(1);
     if (!cur) throw notFound('Регистрация');
     if (needsCertificates(cur)) {
       const [{ n }] = await db().select({ n: count() }).from(tc).where(and(eq(tc.registrationId, id), eq(tc.status, 'approved')));
       if (!n) throw new ApiFail(409, 'certificates_required', 'Сначала примите хотя бы один сертификат команды');
     }
     set.confirmedAt = new Date();
+    // Команда прошла отбор — приглашение с её ID уходит само, один раз. Ещё раз — кнопкой в карточке.
+    invite = cur.status !== 'confirmed' && cur.invitationStatus !== 'sent' && hasInvitation(cur) && !!cur.teamCode && !!cur.email && invitationsEnabled();
   }
   else if (patch.status) set.confirmedAt = null;
   if (patch.status && patch.status !== 'rejected' && patch.rejectReason === undefined) set.rejectReason = '';
-  const [row] = await db().update(t).set(set).where(eq(t.id, id)).returning(cols);
+  const [row] = await db().update(t).set({ ...set, ...(invite ? queueInvitation() : {}) }).where(eq(t.id, id)).returning(cols);
   if (!row) throw notFound('Регистрация');
   await audit(c, 'update', 'olympiad_registration', id, patch);
+  if (invite) void deliverInvitation(id); // менеджер не ждёт почту; не ушло — повторит фоновая задача
   const [dto] = await withReceipts([row]);
   return c.json(dto);
+});
+
+/* ── приглашение на Евразийский этап ──────────────────────────────── */
+async function invitationRow(id: number) {
+  const [row] = await db().select(cols).from(t).where(eq(t.id, id)).limit(1);
+  if (!row) throw notFound('Регистрация');
+  if (!hasInvitation(row) || !row.teamCode) throw new ApiFail(409, 'no_invitation', 'Приглашение есть только у команд республиканского отбора по робототехнике Atlantia');
+  return { ...row, teamCode: row.teamCode };
+}
+
+r.post('/registrations/:id/invitation', async c => {
+  const id = idParam(c);
+  const cur = await invitationRow(id);
+  if (cur.status !== 'confirmed') throw new ApiFail(409, 'not_confirmed', 'Сначала подтвердите анкету: в приглашении сказано, что команда прошла отбор');
+  if (!cur.email) throw new ApiFail(409, 'no_email', 'В анкете нет e-mail — скачайте открытку и отправьте её команде сами');
+  if (!invitationsEnabled()) throw new ApiFail(503, 'mail_not_configured', 'Почта не настроена на сервере (RESEND_API_KEY, MAIL_FROM)');
+  await db().update(t).set(queueInvitation()).where(eq(t.id, id));
+  await audit(c, 'invitation', 'olympiad_registration', id);
+  await deliverInvitation(id);
+  const [row] = await db().select(cols).from(t).where(eq(t.id, id)).limit(1);
+  if (!row) throw notFound('Регистрация');
+  const [dto] = await withReceipts([row]);
+  return c.json(dto);
+});
+
+r.get('/registrations/:id/invitation.pdf', async c => {
+  const { teamCode } = await invitationRow(idParam(c));
+  return c.body(new Uint8Array(await invitationPdf(teamCode)), 200, {
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': `${c.req.query('download') ? 'attachment' : 'inline'}; filename="Atlantia-invitation-${teamCode}.pdf"`,
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, no-store',
+  });
 });
 
 r.delete('/registrations/:id', async c => {

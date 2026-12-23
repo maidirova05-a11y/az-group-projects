@@ -4,7 +4,7 @@
  * или «Отклонить чек» (причину увидит участник на сайте олимпиады и сможет загрузить чек заново).
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { CircleCheck, Copy, Download, FileText, MessageCircle, Phone, RefreshCw, Save, Trash2, XCircle } from 'lucide-react';
+import { CircleCheck, Copy, Download, FileText, Mail, MessageCircle, Phone, RefreshCw, Save, Trash2, XCircle } from 'lucide-react';
 import {
   AZGROUP_REGISTER_OFFER, OLYMPIAD_SITE_LABELS, OLYMPIAD_STAGE_LABELS, OLYMPIAD_STATUSES, OLYMPIAD_TRACK_LABELS, olympiadUpdate,
   type OlympiadRegistrationDTO, type OlympiadStatus, type ReceiptDTO,
@@ -106,6 +106,29 @@ function OlympiadDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: OlympiadR
     setBusy('delete');
     try { await api.del(`/admin/olympiad/registrations/${reg.id}`); toast.success('Регистрация удалена'); onDeleted(); } catch (e) { toast.error(e); setBusy(null); }
   };
+  // Письмо уходит в фоне сразу после подтверждения: пока оно в пути, карточка обновляется сама, а кнопка недоступна (иначе — второе письмо).
+  const inviting = reg.invitation?.status === 'pending' && !reg.invitation.error;
+  useEffect(() => {
+    if (!inviting) return;
+    const timer = setTimeout(() => {
+      api.get<OlympiadRegistrationDTO>(`/admin/olympiad/registrations/${reg.id}`).then(onUpdated).catch(() => { /* обновится при следующем открытии */ });
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [inviting, reg, onUpdated]);
+  const invite = async () => {
+    const again = reg.invitation?.status === 'sent';
+    if (!(await confirm({
+      title: again ? 'Отправить приглашение ещё раз?' : 'Отправить приглашение?',
+      message: `Открытка с ID ${reg.teamCode} уйдёт на ${reg.email}.`, confirmLabel: 'Отправить', danger: false,
+    }))) return;
+    setBusy('invite');
+    try {
+      const next = await api.post<OlympiadRegistrationDTO>(`/admin/olympiad/registrations/${reg.id}/invitation`);
+      onUpdated(next);
+      if (next.invitation?.status === 'sent') toast.success('Приглашение отправлено');
+      else toast.error('Письмо пока не ушло — сервер повторит отправку сам');
+    } catch (e) { toast.error(e); } finally { setBusy(null); }
+  };
   const tel = telHref(reg.phone);
   const src = leadSourceLabel(reg);
   const certs = certificateSummary(reg);
@@ -159,6 +182,21 @@ function OlympiadDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: OlympiadR
 
         {reg.needsCertificates && <TeamCertificates reg={reg} onUpdated={onUpdated} />}
 
+        {reg.invitation && (
+          <>
+            <p className="ops-section-label">Приглашение на Евразийский этап</p>
+            <p className="muted" style={{ margin: 0 }}>{invitationText(reg)}</p>
+            <div className="oly-actions">
+              {reg.status === 'confirmed' && reg.email && (
+                <Button size="sm" variant="outline" icon={Mail} loading={busy === 'invite'} disabled={!!busy || inviting || !reg.invitation.mailReady} onClick={() => void invite()}>
+                  {reg.invitation.status === 'sent' ? 'Отправить ещё раз' : 'Отправить приглашение'}
+                </Button>
+              )}
+              <a className="btn btn-ghost btn-sm" href={`/api/admin/olympiad/registrations/${reg.id}/invitation.pdf`} target="_blank" rel="noreferrer"><FileText size={16} aria-hidden="true" /> Открыть открытку</a>
+            </div>
+          </>
+        )}
+
         <p className="ops-section-label">Анкета</p>
         <dl className="oly-meta">
           <MetaItem label="Олимпиада" value={projectLabel(reg)} />
@@ -211,6 +249,16 @@ function OlympiadDrawer({ reg, onClose, onUpdated, onDeleted }: { reg: OlympiadR
       </Modal>
     </Drawer>
   );
+}
+
+function invitationText({ invitation: i, status, email }: OlympiadRegistrationDTO): string {
+  if (!i) return '';
+  if (i.status === 'sent') return `Отправлено на ${email ?? 'e-mail'}${i.sentAt ? ` · ${almatyExact(i.sentAt)}` : ''}`;
+  if (!email) return 'В анкете нет e-mail: откройте открытку и отправьте её команде сами.';
+  if (!i.mailReady) return 'Почта на сервере не настроена, письма не отправляются.';
+  if (i.status === 'pending') return `Отправляется на ${email}${i.error ? ` · была ошибка (${i.error}), сервер повторит сам` : ''}`;
+  if (i.status === 'failed') return `Не удалось отправить на ${email} (${i.error ?? 'ошибка почты'}). Проверьте адрес и отправьте ещё раз.`;
+  return status === 'confirmed' ? 'Ещё не отправлялось.' : `Уйдёт на ${email} само, когда вы подтвердите анкету.`;
 }
 
 function MetaItem({ label, value, wide }: { label: string; value: ReactNode; wide?: boolean }) {
