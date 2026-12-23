@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# Ежедневная копия данных за пределы сервера: последние дампы баз и настройки → шифрование → хранилище S3 в Казахстане.
+#   azgroup-offsite setup            ввести ключи хранилища, создать пароль шифрования, включить расписание
+#   azgroup-offsite run              снять и отправить копию сейчас (по расписанию — каждую ночь)
+#   azgroup-offsite status           когда была последняя удачная копия и что лежит в хранилище
+#   azgroup-offsite check            контроль: копия старше 30 часов → уведомление (по расписанию)
+#   azgroup-offsite restore ДАТА [КУДА]  скачать и расшифровать копию за дату (базы сама НЕ трогает)
+# Настройки и ключи — /etc/azgroup-offsite.env (права 600), в git не попадают. Описание — docs/BACKUP.md.
+set -euo pipefail
+umask 077
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+CONF=${OFFSITE_CONF:-/etc/azgroup-offsite.env}
+ROOT=${OFFSITE_ROOT:-}                       # только для проверки скрипта на макете
+STATE=$ROOT/var/lib/azgroup-offsite
+CRON=$ROOT/etc/cron.d/azgroup-offsite
+SITE_DUMPS=$ROOT/var/backups/azgroup
+APP_DUMPS=$ROOT/var/backups/apps
+MAX_AGE_MIN=${MAX_AGE_MIN:-1560}             # дамп старше 26 часов — ночная копия не снялась
+
+say() { echo "• $*"; }
+die() { echo "ОШИБКА: $*" >&2; exit 1; }
+
+# Уведомление в Telegram: тот же бот, что у azhost (если он там настроен).
+notify() {
+  local token chat
+  token=$( . "$ROOT/etc/azhost/azhost.conf" 2>/dev/null; echo "${TG_TOKEN:-}" ) || true
+  chat=$( . "$ROOT/etc/azhost/azhost.conf" 2>/dev/null; echo "${TG_CHAT:-}" ) || true
+  echo "$(date -Is) $*"
+  if [ -z "$token" ] || [ -z "$chat" ]; then return 0; fi
+  curl -fsS -m 15 -o /dev/null --config - --data-urlencode "chat_id=$chat" --data-urlencode "text=Копии AZ Group: $*" \
+    <<<"url = \"https://api.telegram.org/bot$token/sendMessage\"" || echo "$(date -Is) уведомление не ушло"
+}
+
+load() {
+  [ -f "$CONF" ] || die "не настроено: azgroup-offsite setup"
+  # shellcheck disable=SC1090
+  . "$CONF"
+  : "${S3_ENDPOINT:?}" "${S3_BUCKET:?}" "${S3_KEY:?}" "${S3_SECRET:?}" "${PASSPHRASE:?}"
+  KEEP_DAYS=${KEEP_DAYS:-30}; KEEP_MIN=${KEEP_MIN:-14}
+  export RCLONE_CONFIG=/dev/null RCLONE_CONFIG_OFF_TYPE=s3 RCLONE_CONFIG_OFF_PROVIDER=Other \
+    RCLONE_CONFIG_OFF_ENDPOINT="$S3_ENDPOINT" RCLONE_CONFIG_OFF_ACCESS_KEY_ID="$S3_KEY" \
+    RCLONE_CONFIG_OFF_SECRET_ACCESS_KEY="$S3_SECRET" RCLONE_CONFIG_OFF_REGION="${S3_REGION:-}" \
+    RCLONE_CONFIG_OFF_NO_CHECK_BUCKET=true RCLONE_CONFIG_OFF_ACL=private
+  DEST="off:$S3_BUCKET/azgroup"
+}
+
+rc() { rclone --retries 3 --low-level-retries 5 --contimeout 30s --timeout 5m --log-level ERROR "$@"; }
+
+crypt() { # crypt enc|dec < вход > выход; пароль не виден в списке процессов
+  local mode=(--symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 --s2k-count 65011712 --compress-algo none)
+  [ "$1" = enc ] || mode=(--decrypt)
+  gpg --homedir "$WORK/gnupg" --batch --quiet --no-tty --pinentry-mode loopback --passphrase-fd 3 "${mode[@]}" 3<<<"$PASSPHRASE"
+}
+
+workdir() {
+  mkdir -p "$STATE"
+  WORK=$(mktemp -d "$STATE/work.XXXXXX"); mkdir "$WORK/gnupg"
+  trap 'rm -rf "$WORK"' EXIT
+}
+
+pg_restore_bin() { ls -d /usr/lib/postgresql/*/bin/pg_restore 2>/dev/null | sort -V | tail -1; }
+
+send() { # send файл имя — зашифровать, проверить расшифровкой, отправить, сверить размер
+  local enc="$WORK/enc.gpg" want got
+  crypt enc < "$1" > "$enc"
+  [ "$(sha256sum < "$1")" = "$(crypt dec < "$enc" | sha256sum)" ] || die "$2: зашифрованная копия не совпала с исходной"
+  rc copyto "$enc" "$DEST/$DAY/$2.gpg"
+  want=$(stat -c %s "$enc")
+  got=$(rc lsf --format s "$DEST/$DAY/$2.gpg" | head -1)
+  [ "$want" = "$got" ] || die "$2: в хранилище $got байт вместо $want"
+  say "$2 — $(numfmt --to=iec "$want")"
+  rm -f "$enc"
+}
+
+newest() { find "$1" -maxdepth 1 -name '*.dump' -size +0 -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-; }
+
+cmd_run() {
+  load; mkdir -p "$STATE"
+  exec 9> "$STATE/lock"; flock -n 9 || die "копия уже снимается"
+  local out rc=0
+  # Отдельным процессом: внутри «… || rc=$?» bash отключает set -e, и сбой посередине остался бы незамеченным.
+  out=$("$0" _run 2>&1) || rc=$?
+  echo "$(date -Is) — копия вне сервера"; echo "$out"
+  if [ $rc -ne 0 ]; then notify "копия вне сервера НЕ снята: $(grep -a . <<<"$out" | tail -1)"; exit 1; fi
+}
+
+do_run() {
+  workdir
+  DAY=$(date +%F)
+  local dirs=() d f name bin problems=() count=0
+  [ -d "$SITE_DUMPS" ] || die "нет каталога $SITE_DUMPS"
+  dirs=("$SITE_DUMPS")
+  for d in "$APP_DUMPS"/*/; do [ -d "$d" ] && dirs+=("${d%/}"); done
+  bin=$(pg_restore_bin)
+  for d in "${dirs[@]}"; do
+    name=$(basename "$d"); f=$(newest "$d")
+    if [ -z "$f" ]; then problems+=("$name: нет дампов"); continue; fi
+    # у остановленного проекта (нет метки запуска) старые дампы — не сбой, второй раз их не отправляем
+    if [ "$d" != "$SITE_DUMPS" ] && [ ! -f "$ROOT/opt/apps/$name/.azhost-started" ]; then say "$name остановлен — пропущен"; continue; fi
+    if [ -z "$(find "$f" -mmin -"$MAX_AGE_MIN")" ]; then problems+=("$name: дамп устарел ($(basename "$f"))"); fi
+    # читаем дамп целиком: в обрезанном файле оглавление цело, а данных нет
+    if [ -n "$bin" ] && ! "$bin" -f /dev/null "$f" > /dev/null 2>&1; then problems+=("$name: дамп повреждён ($(basename "$f"))"); continue; fi
+    send "$f" "$(basename "$f")"; count=$((count + 1))
+  done
+
+  # Настройки, без которых проекты не поднять на новом сервере (в них есть секреты — уходят только зашифрованными).
+  ( cd "$ROOT/" && find opt/az-group-site/.env.production opt/apps/*/docker.env etc/azhost etc/nginx/sites-available etc/cron.d \
+      -maxdepth 1 -type f -print0 2>/dev/null || true ) > "$WORK/list"
+  tar -C "$ROOT/" --null -T "$WORK/list" -czf "$WORK/config.tar.gz"
+  send "$WORK/config.tar.gz" "config-$DAY.tar.gz"
+
+  [ "$count" -gt 0 ] || die "не отправлено ни одной базы"
+  if [ ${#problems[@]} -gt 0 ]; then printf -v f '%s; ' "${problems[@]}"; die "остальное отправлено, но: ${f%; }"; fi
+  date +%s > "$STATE/last-ok"
+  prune
+  say "готово: баз — $count"
+}
+
+prune() { # старше KEEP_DAYS удаляем, но последние KEEP_MIN копий остаются всегда
+  local days cutoff d i=0
+  cutoff=$(date -d "-$KEEP_DAYS days" +%F)
+  days=$(rc lsf --dirs-only "$DEST/" | tr -d / | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' | sort -r || true)
+  for d in $days; do
+    i=$((i + 1))
+    if [ $i -gt "$KEEP_MIN" ] && [[ $d < $cutoff ]]; then rc delete "$DEST/$d/" && say "удалена копия за $d"; fi
+  done
+}
+
+cmd_check() {
+  local last=0; [ -f "$STATE/last-ok" ] && last=$(cat "$STATE/last-ok")
+  if [ $(( $(date +%s) - last )) -gt 108000 ]; then notify "удачной копии вне сервера нет больше 30 часов: azgroup-offsite status"; exit 1; fi
+}
+
+cmd_status() {
+  load
+  if [ -f "$STATE/last-ok" ]; then say "последняя удачная копия: $(date -d "@$(cat "$STATE/last-ok")" '+%d.%m.%Y %H:%M')"; else say "удачных копий ещё не было"; fi
+  say "в хранилище (последние 3 даты):"
+  local d; for d in $(rc lsf --dirs-only "$DEST/" | sort -r | head -3); do echo "  $d"; rc lsl "$DEST/$d" | awk '{printf "    %.1f МБ  %s\n", $1/1048576, $4}'; done
+}
+
+cmd_restore() {
+  local day=${1:?укажите дату, например 2026-12-24} to=${2:-/root/restore-$1} f n=0
+  load; workdir; mkdir -p "$to"
+  for f in $(rc lsf --files-only "$DEST/$day/"); do
+    rc copyto "$DEST/$day/$f" "$WORK/in.gpg"
+    crypt dec < "$WORK/in.gpg" > "$to/${f%.gpg}" || { rm -f "$to/${f%.gpg}"; die "$f не расшифрован: проверьте пароль шифрования"; }
+    say "$to/${f%.gpg}"; n=$((n + 1))
+  done
+  [ $n -gt 0 ] || die "копии за $day в хранилище нет"
+}
+
+ask() { local v; read -rp "$2: " v; v=$(tr -d '[:space:]' <<<"$v"); [ -n "$v" ] || die "пустое значение"; printf -v "$1" %s "$v"; }
+
+cmd_setup() {
+  local S3_ENDPOINT S3_BUCKET S3_KEY S3_SECRET PASSPHRASE='' old='' tmp
+  for c in rclone gpg curl; do command -v $c >/dev/null || die "нет программы $c — запустите install.sh"; done
+  ask S3_ENDPOINT "Адрес хранилища (endpoint), вида https://object.example.kz"
+  [[ $S3_ENDPOINT == http*://* ]] || S3_ENDPOINT="https://$S3_ENDPOINT"
+  ask S3_BUCKET "Название бакета"
+  ask S3_KEY "Ключ доступа (Access key)"
+  read -rsp "Секретный ключ (Secret key, ввод скрыт): " S3_SECRET; echo
+  S3_SECRET=$(tr -d '[:space:]' <<<"$S3_SECRET"); [ -n "$S3_SECRET" ] || die "пустое значение"
+  # Пароль шифрования при повторной настройке остаётся прежним, иначе старые копии не открыть.
+  if [ -f "$CONF" ]; then old=$( . "$CONF"; echo "${PASSPHRASE:-}" ); fi
+  PASSPHRASE=${old:-$(openssl rand -hex 24)}
+  tmp=$(mktemp "$CONF.XXXXXX")
+  { printf 'S3_ENDPOINT=%q\nS3_BUCKET=%q\nS3_KEY=%q\nS3_SECRET=%q\nPASSPHRASE=%q\n' "$S3_ENDPOINT" "$S3_BUCKET" "$S3_KEY" "$S3_SECRET" "$PASSPHRASE"
+    echo 'KEEP_DAYS=30'; echo 'KEEP_MIN=14'; } > "$tmp"
+  # Сначала пробуем записать, прочитать и удалить файл — и только потом сохраняем настройки.
+  if ! ( CONF=$tmp; load; echo ok | rc rcat "$DEST/.test" && [ "$(rc cat "$DEST/.test")" = ok ] && rc deletefile "$DEST/.test" ); then
+    rm -f "$tmp"; die "хранилище не приняло пробный файл: проверьте адрес, бакет и ключи. Прежние настройки не изменены"
+  fi
+  chmod 600 "$tmp"; mv "$tmp" "$CONF"
+  mkdir -p "$(dirname "$CRON")"
+  cat > "$CRON" <<'EOF'
+20 4 * * * root nice -n 15 ionice -c3 /usr/local/bin/azgroup-offsite run >> /var/log/azgroup-offsite.log 2>&1
+0 10 * * * root /usr/local/bin/azgroup-offsite check >> /var/log/azgroup-offsite.log 2>&1
+EOF
+  chmod 644 "$CRON"
+  say "хранилище работает, расписание включено (каждую ночь в 04:20 по времени сервера)"
+  [ -n "$( . "$ROOT/etc/azhost/azhost.conf" 2>/dev/null; echo "${TG_TOKEN:-}" )" ] || say "ВНИМАНИЕ: уведомления в Telegram не настроены — о сбое копии вы узнаете только из журнала (docs/BACKUP.md)"
+  if [ -z "$old" ]; then
+    echo; echo "ПАРОЛЬ ШИФРОВАНИЯ — сохраните его СЕЙЧАС в надёжном месте вне сервера. Без него копии не открыть:"
+    echo; echo "    $PASSPHRASE"; echo
+    echo "Никому его не отправляйте, в чат не вставляйте."
+  fi
+}
+
+[ "$(id -u)" = 0 ] || die "запускайте от root"
+case ${1:-} in
+  setup) cmd_setup;; run) cmd_run;; _run) load; do_run;; status) cmd_status;; check) cmd_check;; restore) shift; cmd_restore "$@";;
+  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1;;
+esac
