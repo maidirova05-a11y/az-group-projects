@@ -321,6 +321,17 @@ export const olympiadRegistrations = pgTable('olympiad_registrations', {
   olympiadDate: text('olympiad_date').notNull().default(''),
   /** ID команды из 4 цифр (1000–9999) — только у анкет робототехники Atlantia (TEAM_CODE_FLOWS); выдаётся при регистрации. */
   teamCode: text('team_code'),
+  /**
+   * Приглашение на Евразийский этап с ID команды (server/lib/robotics-invitation.ts): null — не отправлялось,
+   * pending — ждёт отправки или повтора в invitationNextAt, sent — ушло, failed — все попытки исчерпаны.
+   */
+  invitationStatus: text('invitation_status'),
+  invitationAttempts: integer('invitation_attempts').notNull().default(0),
+  invitationRequestedAt: timestamp('invitation_requested_at', { withTimezone: true }),
+  invitationNextAt: timestamp('invitation_next_at', { withTimezone: true }),
+  /** Когда письмо ушло в последний раз. */
+  invitationSentAt: timestamp('invitation_sent_at', { withTimezone: true }),
+  invitationError: text('invitation_error'),
   receiptAt: timestamp('receipt_at', { withTimezone: true }),
   confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
   ipHash: text('ip_hash'),
@@ -330,6 +341,7 @@ export const olympiadRegistrations = pgTable('olympiad_registrations', {
   index('olympiad_reg_site_idx').on(t.site, t.track, t.stage),
   index('olympiad_reg_phone_created_idx').on(t.phone, t.createdAt),
   index('olympiad_reg_ip_created_idx').on(t.ipHash, t.createdAt),
+  index('olympiad_reg_invitation_due_idx').on(t.invitationNextAt).where(sql`${t.invitationStatus} = 'pending'`),
   uniqueIndex('olympiad_reg_team_code_idx').on(t.teamCode).where(sql`${t.teamCode} is not null`),
 ]);
 

@@ -387,6 +387,15 @@ export interface OlympiadCreated {
 /** Анкеты (сайт:направление), которым при регистрации выдаётся ID команды из 4 цифр — с сайта олимпиады и с azgroup.kz/register. */
 export const TEAM_CODE_FLOWS = ['atlantia:robotics'] as const;
 export const needsTeamCode = (x: { site: string; track: string }) => (TEAM_CODE_FLOWS as readonly string[]).includes(`${x.site}:${x.track}`);
+/** Анкеты, командам которых после подтверждения уходит приглашение на Евразийский этап с их ID (server/lib/robotics-invitation.ts). */
+export const hasInvitation = (x: { site: string; track: string; stage: string }) => needsTeamCode(x) && x.stage === 'republic';
+export interface InvitationDTO {
+  /** null — ещё не отправлялось; pending — отправляется или ждёт повтора; failed — попытки исчерпаны. */
+  status: 'pending' | 'sent' | 'failed' | null;
+  sentAt: string | null; error: string | null;
+  /** Настроена ли почта на сервере (RESEND_API_KEY, MAIL_FROM). */
+  mailReady: boolean;
+}
 /** Ответ POST /api/olympiad/registrations/:id/status (и после загрузки чека). */
 export interface OlympiadPublicStatus {
   id: number; site: OlympiadSite; track: OlympiadTrack; stage: OlympiadStage; status: OlympiadStatus; receipts: number; rejectReason: string;
@@ -476,6 +485,8 @@ export interface OlympiadRegistrationDTO {
   status: OlympiadStatus; rejectReason: string; note: string; olympiadDate: string;
   /** ID команды из 4 цифр (робототехника Atlantia), null — у остальных анкет. */
   teamCode: string | null;
+  /** Приглашение на Евразийский этап (робототехника Atlantia), null — у остальных анкет. */
+  invitation: InvitationDTO | null;
   receiptAt: string | null; confirmedAt: string | null; receipts: ReceiptDTO[];
   /** Нужны ли сертификаты команды (робототехника Atlantia с сайта олимпиады) и какие загружены. */
   needsCertificates: boolean; certificates: TeamCertificateDTO[];

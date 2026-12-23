@@ -8,6 +8,7 @@ import { startAppSync } from './lib/app-sync.js';
 import { startBitrixRetry } from './lib/bitrix.js';
 import { startCertOcr } from './lib/cert-ocr.js';
 import { startInstagramSync } from './lib/instagram-sync.js';
+import { startInvitationRetry } from './lib/robotics-invitation.js';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { serve } from '@hono/node-server';
@@ -94,4 +95,5 @@ startAppSync(); // заявки из приложения AZ Group → «Зая�
 startInstagramSync(); // новости из Instagram @azgroup.kz → «Новости» (если задан INSTAGRAM_ACCESS_TOKEN)
 startCertOcr(); // автопроверка сертификатов команд (если на сервере установлен Tesseract)
 startBitrixRetry(); // повторная отправка заявок в Bitrix24 после сбоя (если задан BITRIX_WEBHOOK_URL)
+startInvitationRetry(); // повторная отправка приглашений командам по робототехнике (если заданы RESEND_API_KEY и MAIL_FROM)
 serve({ fetch: web.fetch, port, hostname: process.env.HOST || '127.0.0.1' }, () => console.log(`AZ Group: http://127.0.0.1:${port}`));
